@@ -239,4 +239,30 @@ git diff src/alfred/ → empty (zero core changes)
 - [ ] Verify prompt logs (LangSmith traces, file logging)
 - [ ] Fix any prompt or formatting issues discovered in live runs
 
-**After Phase 7:** Repo split becomes Phase * (separate initiative). Core is fully decoupled, FPL runs independently, both domains validated end-to-end.
+---
+
+## Phase X: Repo Split + Package Publishing — FUTURE
+
+> Prereq: Phase 7 complete (FPL runs end-to-end via CLI).
+> Posture: Extract, publish, discover friction. Each split validates the seams.
+
+### X.1: Publish `alfred` (core) as a Package
+- [ ] Check PyPI name availability (`alfred` likely taken — may need `alfred-core` or similar)
+- [ ] README, LICENSE, proper metadata in `pyproject.toml`
+- [ ] Strip kitchen/FPL from `tool.hatch.build.targets.wheel.packages`
+- [ ] Publish to PyPI (or private index)
+- [ ] Verify: `pip install <package-name>` in a clean venv, `import alfred` works
+
+### X.2: Extract FPL to Separate Repo
+- [ ] Move `src/alfred_fpl/`, `tests/fpl/`, `docs/fpl/`, `fpl/.env.example`
+- [ ] Own `pyproject.toml` with `alfred` as dependency
+- [ ] Own CI, own README
+- [ ] Verify: `pip install alfred && pip install -e .` → tests green
+- [ ] Remove FPL files from this repo, clean up `[fpl]` extra
+
+### X.3: Extract Kitchen (later)
+- [ ] Same pattern as X.2 but larger (FastAPI server, CLI, more deps)
+- [ ] `alfred` entry point moves to kitchen's repo
+- [ ] This repo becomes core-only
+
+**Why this matters:** Publishing core as a package is the real unlock. New developers `pip install alfred`, implement `DomainConfig`, and have a working multi-agent assistant for their domain. Each split will surface documentation gaps, missing abstractions, and seam friction — that's the point.
