@@ -12,45 +12,45 @@ dependencies = [
     "langgraph>=0.2.0",
     "langchain-openai>=0.2.0",
     "langsmith>=0.1.0",
-    
+
     # Structured Outputs
     "instructor>=1.4.0",
     "openai>=1.50.0",
-    
+
     # Database
     "supabase>=2.0.0",
-    
+
     # Validation & Settings
     "pydantic>=2.0.0",
     "pydantic-settings>=2.0.0",
-    
-    # CLI
+
+    # CLI (shared — used by alfred entry point)
     "typer>=0.12.0",
     "rich>=13.0.0",
-    
+
     # Utilities
     "httpx>=0.27.0",
     "python-dotenv>=1.0.0",
+]
 
-    # Recipe Import
+[project.optional-dependencies]
+kitchen = [
     "recipe-scrapers>=15.0.0",
     "extruct>=0.17.0",
-    
-    # Web UI
     "fastapi>=0.115.0",
     "uvicorn>=0.32.0",
     "bcrypt>=4.2.0",
     "python-multipart>=0.0.12",
     "sse-starlette>=2.1.0",
 ]
-
-[project.optional-dependencies]
+fpl = []
 dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
     "ruff>=0.5.0",
     "mypy>=1.10.0",
 ]
+all = ["alfred[kitchen,fpl,dev]"]
 
 [project.scripts]
 alfred = "alfred_kitchen.main:app"
@@ -60,7 +60,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/alfred", "src/alfred_kitchen", "src/onboarding"]
+packages = ["src/alfred", "src/alfred_kitchen", "src/alfred_fpl", "src/onboarding"]
 
 [tool.ruff]
 line-length = 100

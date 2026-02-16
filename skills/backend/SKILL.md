@@ -1,16 +1,17 @@
 # Backend Skill
 
 > **Scope:** Backend development — CRUD implementation, database patterns, API endpoints
-
-This skill applies when working on FastAPI routes, database operations, Supabase integration, or backend Python code.
+>
+> This skill covers **domain-agnostic** core patterns. For kitchen-specific tables, entities, and routes, see `skills/backend/kitchen.md`.
 
 ---
 
 ## Core Architecture
 
 - **Framework:** FastAPI
-- **Database:** Supabase (Postgres + pgvector)
-- **Auth:** Google OAuth via Supabase Auth (RLS enforced)
+- **Database:** Supabase (Postgres + PostgREST query builder)
+- **Auth:** Supabase Auth with JWT (RLS enforced)
+- **Orchestration:** `alfred` core — LangGraph pipeline, domain-agnostic
 
 ---
 
@@ -18,52 +19,81 @@ This skill applies when working on FastAPI routes, database operations, Supabase
 
 ### Client Access
 
-```python
-from alfred.db.client import get_client, get_service_client
-
-# User requests (RLS enforced)
-client = get_client()  # Auto-detects auth token from context
-
-# Background tasks (RLS bypassed)
-client = get_service_client()
-```
-
-**Never bypass RLS with `get_service_client()` for user-facing requests.**
-
-### Entity Tables
-
-| Table | Key Fields | Notes |
-|-------|------------|-------|
-| `recipes` | name, description, servings, total_time | Has `embedding` column for semantic search |
-| `recipe_ingredients` | recipe_id (FK), ingredient_id (FK), quantity, unit | Linked table |
-| `ingredients` | name | Has `embedding` column |
-| `inventory` | ingredient_id (FK), quantity, unit, location, expiry | Smart ingredient lookup |
-| `shopping_list` | ingredient_id (FK), quantity, checked | Smart ingredient lookup |
-| `meal_plans` | date, meal_type, recipe_id (FK) | References recipes |
-| `tasks` | title, description, due_date, completed | Optional meal/recipe links |
-| `preferences` | User preferences and profile |
-
-### Smart Ingredient Lookup
-
-For `inventory` and `shopping_list`, `name = "X"` automatically uses ingredient matching:
+The database adapter is provided by the domain via `DomainConfig.get_db_adapter()`. Core's CRUD executor calls `adapter.table(name).select(...).eq(...).execute()` — the query builder must support PostgREST-style fluent methods.
 
 ```python
-# LLM requests: {"field": "name", "op": "=", "value": "chicken"}
-# System executes:
-# 1. lookup_ingredient("chicken") → finds ingredient_ids
-# 2. WHERE ingredient_id IN (...) OR name ILIKE '%chicken%'
-# 3. Returns: chicken, chicken breasts, chicken thighs
+# DatabaseAdapter protocol (src/alfred/db/adapter.py)
+class DatabaseAdapter(Protocol):
+    def table(self, name: str) -> Any      # query builder
+    def rpc(self, function_name: str, params: dict) -> Any  # stored procedures
 ```
 
-### Semantic Search
+**Never bypass RLS for user-facing requests.**
 
-`db_read` supports `_semantic` filter for vector similarity:
+### Table Requirements
+
+Every table in a domain must follow these rules:
+
+| Requirement | Why |
+|-------------|-----|
+| UUID `id` primary key | Ref system translates these to `player_1`, `recipe_1`, etc. |
+| `user_id` column (user-owned tables) | CRUD auto-scopes queries by authenticated user |
+| FK fields reference UUID PKs | For ref↔UUID translation and FK enrichment |
+| RLS policies enabled | All access goes through authenticated Supabase client |
+
+Reference tables (shared data like players, ingredients) don't need `user_id` — they aren't auto-scoped.
+
+### Smart Reads via RPCs
+
+For data-heavy domains, READ steps can call stored procedures instead of simple table queries:
 
 ```python
-filters=[{"field": "_semantic", "op": "similar", "value": "light summer dinner"}]
+# Domain middleware routes queries to RPCs
+adapter.rpc("top_players_by_metric", {"metric": "xGI", "position": "MID", "limit": 20})
 ```
 
-**Supported tables:** `recipes`, `ingredients` (have `embedding` column)
+Design RPCs around common query patterns to keep result sets manageable.
+
+---
+
+## CRUD Layer
+
+**Location:** `src/alfred/tools/crud.py`
+
+The CRUD layer is domain-agnostic — it works with any table that follows the requirements above.
+
+Key functions:
+- `db_read(table, filters, limit)` — Query with ID translation
+- `db_create(table, data)` — Insert with ID registration
+- `db_update(table, filters, data)` — Update with translation
+- `db_delete(table, filters)` — Delete with translation
+
+### ID Translation (Automatic)
+
+```python
+# Input (from LLM):
+db_delete("recipes", [{"field": "id", "op": "=", "value": "recipe_1"}])
+
+# CRUD layer translates:
+db_delete("recipes", [{"field": "id", "op": "=", "value": "abc123-uuid..."}])
+```
+
+### Filter Operators
+
+`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `like`, `ilike`, `in`, `is`, `contains`, `overlaps`
+
+### CRUD Middleware
+
+Optional domain intelligence layer. Intercepts operations before they hit the database.
+
+```python
+class CRUDMiddleware:
+    async def pre_read(self, params, user_id) -> ReadPreprocessResult
+    async def pre_write(self, table, records) -> list[dict]
+    def deduplicate_batch(self, table, records) -> list[dict]
+```
+
+Returned by `DomainConfig.get_crud_middleware()`. Common uses: result capping for large reference tables, smart ingredient matching, default sort orders.
 
 ---
 
@@ -72,10 +102,6 @@ filters=[{"field": "_semantic", "op": "similar", "value": "light summer dinner"}
 ### Schema-Driven CRUD
 
 All entity endpoints use shared schema system:
-
-**Files:**
-- `src/alfred/web/entity_routes.py` — CRUD endpoints
-- `src/alfred/models/entities.py` — Pydantic models, schemas
 
 ```python
 # Endpoints follow pattern:
@@ -86,12 +112,9 @@ PUT    /api/{entity_type}/{id}    # Update
 DELETE /api/{entity_type}/{id}    # Delete
 ```
 
-Entity types: `recipes`, `inventory`, `shopping`, `meal-plans`, `tasks`
-
 ### Chat Endpoint
 
 ```python
-# src/alfred/web/app.py
 @router.post("/api/chat")
 async def chat(request: ChatRequest):
     response, conversation = await run_alfred(
@@ -112,25 +135,43 @@ JWT validation in `src/alfred/web/app.py`:
 
 ---
 
-## CRUD Layer
+## Entity Definitions
 
-**Location:** `src/alfred/tools/crud.py`
-
-Key functions:
-- `db_read(table, filters, limit)` — Query with ID translation
-- `db_create(table, data)` — Insert with ID registration
-- `db_update(table, filters, data)` — Update with translation
-- `db_delete(table, filters)` — Delete with translation
-
-### ID Translation (Automatic)
+Entities are defined by the domain via `EntityDefinition` dataclass:
 
 ```python
-# Input (from LLM):
-db_delete("recipes", [{"field": "id", "op": "=", "value": "recipe_1"}])
+from alfred.domain.base import EntityDefinition
 
-# CRUD layer translates:
-db_delete("recipes", [{"field": "id", "op": "=", "value": "abc123-uuid..."}])
+EntityDefinition(
+    type_name="player",          # Refs: player_1, player_2 (2-6 chars)
+    table="players",
+    primary_field="web_name",    # Display label field (NOT the PK)
+    fk_fields=["team_id"],       # For ref↔UUID translation
+    complexity="high",           # Think node model routing hint
+    label_fields=["web_name"],
+    detail_tracking=True,        # Track summary vs full reads
+    nested_relations=None,       # Child tables to auto-include
+)
 ```
+
+See `docs/architecture/domain-implementation-guide.md` for the full entity setup walkthrough.
+
+---
+
+## Subdomain Registry
+
+Each subdomain declares which tables it can access:
+
+```python
+SUBDOMAIN_REGISTRY = {
+    "transfers": {
+        "tables": ["user_squad", "players", "teams", "fixtures"],
+        "description": "Transfer planning. Find replacements, plan moves."
+    },
+}
+```
+
+A table can appear in multiple subdomains. This is how cross-cutting workflows access data across concerns.
 
 ---
 
@@ -158,10 +199,10 @@ response2, conv = await run_alfred("Show inventory", user_id="test", conversatio
 |------|---------|
 | `src/alfred/web/app.py` | FastAPI application, auth middleware |
 | `src/alfred/web/entity_routes.py` | CRUD endpoints |
-| `src/alfred/db/client.py` | Database client factory |
-| `src/alfred/db/embeddings.py` | Vector embedding generation |
+| `src/alfred/db/adapter.py` | DatabaseAdapter protocol |
 | `src/alfred/tools/crud.py` | CRUD with ID translation |
-| `src/alfred/models/entities.py` | Pydantic models, schemas |
+| `src/alfred/domain/base.py` | DomainConfig, EntityDefinition, CRUDMiddleware |
+| `src/alfred/core/id_registry.py` | SessionIdRegistry — ref↔UUID translation |
 
 ---
 
@@ -184,7 +225,19 @@ mypy src/              # Type check
 
 ---
 
+## Domain-Specific Skills
+
+For domain-specific backend details (tables, entities, middleware implementations):
+
+| Domain | Skill File |
+|--------|-----------|
+| Kitchen | `skills/backend/kitchen.md` |
+
+---
+
 ## Related Docs
 
 - [docs/architecture/overview.md](../../docs/architecture/overview.md) — System architecture
-- [docs/specs/context-api-spec.md](../../docs/specs/context-api-spec.md) — Context API details
+- [docs/architecture/crud-and-database.md](../../docs/architecture/crud-and-database.md) — CRUD deep dive
+- [docs/architecture/domain-implementation-guide.md](../../docs/architecture/domain-implementation-guide.md) — Building a new domain
+- [docs/architecture/sessions-context-entities.md](../../docs/architecture/sessions-context-entities.md) — Entity lifecycle

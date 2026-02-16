@@ -207,9 +207,11 @@ def _log_to_db(
 ) -> bool:
     """Log to Supabase database."""
     try:
-        from alfred_kitchen.db.client import get_client
-        
-        client = get_client()
+        from alfred.domain import get_current_domain
+        client = get_current_domain().get_prompt_log_adapter()
+        if client is None:
+            return False
+
         session_id = _get_session_id()
         
         # Serialize response
@@ -249,9 +251,11 @@ def _log_to_db(
 def _cleanup_old_sessions() -> int:
     """Delete old sessions, keeping only the configured number of most recent."""
     try:
-        from alfred_kitchen.db.client import get_client
-        
-        client = get_client()
+        from alfred.domain import get_current_domain
+        client = get_current_domain().get_prompt_log_adapter()
+        if client is None:
+            return 0
+
         keep = _get_keep_sessions()
         
         # Call the cleanup function

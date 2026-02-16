@@ -12,8 +12,8 @@ async def main():
     # Import inside function to avoid module-level issues
     from alfred.graph.workflow import run_alfred
     from alfred.memory.conversation import initialize_conversation
-    from alfred.config import settings
-    
+    from alfred_kitchen.config import settings
+
     user_id = settings.dev_user_id
     conv = initialize_conversation()
     

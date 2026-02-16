@@ -1,0 +1,35 @@
+-- Reset onboarding for demo accounts
+BEGIN;
+
+-- Delete in-progress onboarding sessions
+DELETE FROM onboarding_sessions
+WHERE user_id IN (
+    'b32f1eed-3274-4148-be65-4eb12fdf72bd',
+    '128622cd-66aa-4a0a-b391-0655f2ec1fc5'
+);
+
+-- Delete completed onboarding data
+DELETE FROM onboarding_data
+WHERE user_id IN (
+    'b32f1eed-3274-4148-be65-4eb12fdf72bd',
+    '128622cd-66aa-4a0a-b391-0655f2ec1fc5'
+);
+
+-- Clear onboarding-populated fields in preferences
+UPDATE preferences
+SET dietary_restrictions = '{}',
+    allergies = '{}',
+    favorite_cuisines = '{}',
+    cooking_skill_level = 'intermediate',
+    household_size = 1,
+    available_equipment = '{}',
+    assumed_staples = '{}',
+    subdomain_guidance = NULL,
+    planning_rhythm = '{}',
+    current_vibes = '{}'
+WHERE user_id IN (
+    'b32f1eed-3274-4148-be65-4eb12fdf72bd',
+    '128622cd-66aa-4a0a-b391-0655f2ec1fc5'
+);
+
+COMMIT;

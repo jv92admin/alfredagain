@@ -820,9 +820,9 @@ class SessionIdRegistry:
         # FK field naming convention: <table>_id -> look up entity type
         domain = _get_domain()
 
-        # Handle special cases first (parent_recipe_id -> recipe)
-        if fk_field == "parent_recipe_id":
-            fk_field = "recipe_id"
+        # Apply domain-specific FK field aliases
+        aliases = domain.get_fk_field_aliases()
+        fk_field = aliases.get(fk_field, fk_field)
 
         # Extract table name from FK field (e.g., "recipe_id" -> "recipes")
         base_name = fk_field.replace("_id", "")
@@ -993,27 +993,33 @@ class SessionIdRegistry:
             if self.ref_turn_last_ref.get(ref) == self.current_turn
         ]
     
-    def get_active_entities(self, turns_window: int = 2) -> tuple[list[str], list[str]]:
+    def get_active_entities(self, turns_window: int | None = None) -> tuple[list[str], list[str]]:
         """
         Get active entities for Think/Act prompts.
-        
+
+        Args:
+            turns_window: Override recency window. If None, fetches from domain config.
+
         Returns:
             (recent_refs, retained_refs):
             - recent_refs: Automatically active (last N turns)
             - retained_refs: Understand-curated (older but still relevant)
-        
+
         This is the core method for context management.
         Recent entities are automatically included based on recency.
         Retained entities are explicitly kept active by Understand.
         """
+        if turns_window is None:
+            turns_window = _get_domain().get_entity_recency_window()
+
         recent_refs = []
         retained_refs = []
-        
+
         for ref in self.ref_to_uuid.keys():
             last_ref_turn = self.ref_turn_last_ref.get(ref, 0)
-            
+
             # Automatic: entity referenced within turns_window (inclusive)
-            # <= ensures "last 2 turns" includes entities from exactly 2 turns ago
+            # <= ensures "last N turns" includes entities from exactly N turns ago
             if self.current_turn - last_ref_turn <= turns_window:
                 recent_refs.append(ref)
             # Understand-retained: has an active reason
@@ -1055,7 +1061,7 @@ class SessionIdRegistry:
         Includes change tracking to highlight newly added entities.
         Called after each phase that modifies entity context (Understand, Act steps, Reply).
         """
-        recent, retained = self.get_active_entities(turns_window=2)
+        recent, retained = self.get_active_entities()
         all_active = set(recent + retained)
 
         # Compute changes since last snapshot

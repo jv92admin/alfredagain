@@ -1,6 +1,6 @@
 # Alfred Roadmap
 
-**Last Updated:** 2026-02-01
+**Last Updated:** 2026-02-10
 
 ---
 
@@ -22,6 +22,7 @@
 | [specs/onboarding-spec.md](specs/onboarding-spec.md) | User onboarding | Onboarding changes |
 | [specs/post-onboarding-education-spec.md](specs/post-onboarding-education-spec.md) | Home dashboard, capabilities, nudging | Post-onboarding changes |
 | [specs/session-persistence-spec.md](specs/session-persistence-spec.md) | Session timeout, resume flow | Session changes |
+| [bridge/alfred-domain-design-guide.md](bridge/alfred-domain-design-guide.md) | Cross-project LLM handoff for domain design | Domain design changes |
 
 ---
 
@@ -29,12 +30,55 @@
 
 | Area | Status | Description | Spec |
 |------|--------|-------------|------|
-| Domain Abstraction Phase 5a | Planned | FPL domain scaffold to validate protocol | [domain-implementation-guide.md](architecture/domain-implementation-guide.md) |
-| DomainConfig Restructure | Planned | Phase 5c: DomainSpec (data) + DomainBehavior (protocol) | [core-domain-architecture.md](architecture/core-domain-architecture.md) |
+| FPL Domain Design | In Progress | FPL agent producing initial domain spec (entities, subdomains, CRUD patterns) | [bridge/alfred-domain-design-guide.md](bridge/alfred-domain-design-guide.md) |
+| FPL Domain Implementation | Blocked (waiting on spec) | Scaffold `alfred_fpl/` package, validate DomainConfig protocol | [domain-implementation-guide.md](architecture/domain-implementation-guide.md) |
+| DomainConfig Restructure | Deferred | Phase 5c: DomainSpec (data) + DomainBehavior (protocol). Deferred until FPL validates current protocol. | [core-domain-architecture.md](architecture/core-domain-architecture.md) |
+
+### Core Extraction Readiness
+
+Core → standalone `pip install alfred` extraction. Blocked on FPL MVP proving multi-domain works.
+
+| Remaining Blocker | Effort | Notes |
+|-------------------|--------|-------|
+| `db/__init__.py` shim imports `alfred_kitchen.db.client` | Small | Remove shim, callers use domain adapter |
+| `config.py` shim imports `alfred_kitchen.config` | Small | Remove shim, callers import kitchen directly |
+| `parent_recipe_id` edge case in `id_registry.py:823` | Trivial | Move to kitchen's FK mapping |
+| Single `pyproject.toml` | Small | Split into 3 (core, kitchen, FPL) |
+
+Phase 3 refactoring (act.py, id_registry.py kitchen-specific code) is **complete** — all delegation to DomainConfig verified working.
+
+### Target End-State (Post FPL MVP)
+
+Three independent projects:
+1. **`alfred-core`** — Standalone pip package. Orchestration engine, no domain knowledge.
+2. **Personal assistant** (kitchen + coach) — Product using alfred-core. Own Supabase, own frontend, own deployment.
+3. **FPL site** — Separate product using alfred-core. Own Supabase, own frontend, own deployment.
 
 ---
 
 ## Recently Completed
+
+### 2026-02-10: FPL Domain Design + Dev Environment Setup
+
+Bridge document and dev environment updates to support multi-domain development.
+
+- **Bridge Document** (`docs/bridge/alfred-domain-design-guide.md`)
+  - ~750 line guide teaching Alfred's domain model to external LLM agents
+  - Covers: subdomains, entities, all 6 operation types, linked tables, modes, multi-turn, personas, 13 deliverables (0-12)
+  - Uses kitchen as worked example throughout
+  - Key architectural decisions documented: GENERATE as render step, Reply as insight commentator, smart READs via RPCs, ANALYZE tool-calling future path
+  - Corrected: scope_config is dead code → SUBDOMAIN_REGISTRY controls table access
+
+- **Skills & CLAUDE.md Updates**
+  - `CLAUDE.md` — Added multi-domain paragraph, bridge doc reference, domain-specific skill warnings
+  - `skills/backend/SKILL.md` — Rewritten as domain-agnostic (CRUD patterns, DatabaseAdapter, middleware hooks)
+  - `skills/backend/kitchen.md` — Original kitchen-specific backend skill preserved
+  - `skills/orchestration/SKILL.md` — Subdomain section made domain-agnostic, added prompt-assembly.md reference
+
+- **Dead Code Identified**
+  - `scope_config` / `get_scope_config()` — defined in DomainConfig, implemented in kitchen, never called by any pipeline node
+  - `get_scope_for_subdomain()` in schema.py — zero invocations
+  - Table access controlled by `SUBDOMAIN_REGISTRY` only
 
 ### 2026-02-08: Architecture Documentation — Full Rewrite
 
@@ -350,19 +394,32 @@ Full CRUD across all subdomains with AI context awareness.
 
 ## Backlog
 
-### High Priority
+### Core Platform
 - [ ] Observability: structured logging, metrics, prompt cost tracking
+- [ ] Core extraction: remove 2 shims, split pyproject, publish `alfred-core`
+- [ ] Remove dead code: `scope_config`, `get_scope_for_subdomain()`
+- [ ] Domain-onboarding skill (after first FPL spec round-trip)
+- [ ] Eval framework: spec validation tests, conversation regression
+
+### Kitchen Domain
 - [ ] Recipe scaling (multiply servings, adjust ingredients)
 - [ ] Meal plan templates (weekly patterns)
-
-### Medium Priority
 - [ ] Shopping list grouping by store section
 - [ ] Ingredient substitution suggestions
+
+### FPL Domain
+- [ ] Entity definitions + subdomain structure (from FPL agent spec)
+- [ ] Database schema + Supabase project
+- [ ] CRUD middleware (result capping for large reference tables)
+- [ ] Smart RPCs (pre-aggregated player queries)
+- [ ] Prompt layer (personas, examples, GENERATE-as-render)
+- [ ] Frontend: visualization artifact renderers (tables, charts)
 
 ### Low Priority / Ideas
 - [ ] Voice input support
 - [ ] Multi-user households (shared pantry)
 - [ ] Nutritional information integration
+- [ ] ANALYZE tool-calling (sandboxed Python execution)
 
 ---
 

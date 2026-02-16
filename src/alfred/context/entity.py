@@ -92,7 +92,7 @@ def get_entity_context(
     ctx = EntityContext(current_turn=current_turn)
 
     # Get active entities (recent + retained)
-    recent_refs, retained_refs = registry.get_active_entities(turns_window=2)
+    recent_refs, retained_refs = registry.get_active_entities()
 
     # V9: Build snapshots using unified get_entity_data() for tier detection
     # An entity is "generated" if:

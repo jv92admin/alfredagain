@@ -372,7 +372,7 @@ def get_subdomain_context(subdomain: str) -> str:
     if enums:
         parts.append("## Field Values (Enums)\n")
         for field, values in enums.items():
-            parts.append(f"- `{field}`: {', '.join(values)}")
+            parts.append(f"- `{field}`: {', '.join(str(v) for v in values)}")
         parts.append("")
 
     # Add semantic notes if available

@@ -198,6 +198,10 @@ class KitchenConfig(DomainConfig):
     # Schema/FK Resolution
     # =========================================================================
 
+    def get_fk_field_aliases(self) -> dict[str, str]:
+        """Map non-standard FK field names to standard equivalents."""
+        return {"parent_recipe_id": "recipe_id"}
+
     def get_fk_enrich_map(self) -> dict[str, tuple[str, str]]:
         """FK field → (target_table, name_column) for lazy enrichment."""
         return {
@@ -236,6 +240,11 @@ class KitchenConfig(DomainConfig):
         """Get kitchen CRUD middleware for semantic search, auto-includes, etc."""
         from alfred_kitchen.domain.crud_middleware import KitchenCRUDMiddleware
         return KitchenCRUDMiddleware()
+
+    def get_prompt_log_adapter(self):
+        """Return kitchen's Supabase client for prompt logging."""
+        from alfred_kitchen.db.client import get_client
+        return get_client()
 
     def get_user_owned_tables(self) -> set[str]:
         """Tables requiring user_id scoping."""

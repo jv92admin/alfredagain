@@ -12,6 +12,12 @@ Alfred is a LangGraph-based multi-agent assistant, split into two Python package
 
 Core never imports kitchen. Kitchen imports core freely. New domains implement `DomainConfig` and call `register_domain()`.
 
+**Multi-domain:** Core is fully domain-agnostic. Kitchen is the reference implementation. New domains follow the same pattern: create a new package, implement `DomainConfig`, register it.
+
+- **`alfred_fpl`** (FPL domain) — Fantasy Premier League data companion. 11 entities, 6 subdomains, separate Supabase instance (`fpl/.env`). Build status tracked in `docs/fpl/ROADMAP.md`. Skill context in `skills/fpl/SKILL.md`.
+
+See `docs/bridge/alfred-domain-design-guide.md` for the design-level guide used to spec new domains, and `docs/architecture/domain-implementation-guide.md` for the implementation walkthrough.
+
 **Core Principle:** Deterministic systems manage state. LLMs interpret and decide. The CRUD layer + SessionIdRegistry own entity lifecycle; LLMs reason over that state.
 
 ---
@@ -94,9 +100,18 @@ Before making changes that affect:
 | `docs/architecture/core-public-api.md` | Entry points, extension protocols, extraction path | Implementers |
 | `docs/architecture/domain-implementation-guide.md` | How to build a new domain | Implementers |
 | `docs/architecture/` (4 internals docs) | CRUD, sessions, pipeline, prompts | Deep-dive |
-| `skills/frontend/` | UI development context | Frontend agents |
-| `skills/backend/` | CRUD, database patterns | Backend agents |
-| `skills/orchestration/` | LLM node behavior | Orchestration agents |
+| `docs/bridge/` | Domain design guides for cross-project LLM handoff | Domain designers |
+| `skills/frontend/` | UI development context (**kitchen-specific**) | Frontend agents |
+| `skills/backend/` | CRUD patterns (core) + kitchen specifics | Backend agents |
+| `skills/orchestration/` | LLM node behavior, pipeline stages | Orchestration agents |
+| `skills/fpl/SKILL.md` | FPL domain overview, guardrails, key references | FPL agents |
+| `skills/fpl/domain-architect.md` | DomainConfig contract, Kitchen mapping, middleware reqs | FPL build agents |
+| `skills/fpl/prompt-engineer.md` | Prompt assembly, pipeline stages, FPL voice | FPL prompt agents |
+| `docs/fpl/execution_plan.md` | FPL build phases, sequencing, agent roles | FPL project |
+| `docs/fpl/ROADMAP.md` | FPL task tracker with completion rationale | FPL project |
+| `docs/fpl/phase0-decisions.md` | Resolved architectural questions (3 Qs, code evidence) | FPL project |
+| `docs/fpl/core-findings.md` | Core limitations found during FPL build | Core roadmap |
+| `docs/fpl/implementation-notes.md` | FPL build decisions + spec deviations | FPL project |
 | `docs/specs/` | Feature specifications | Implementers |
 | `docs/ideas/` | Brainstorming, vision | Designers |
 | `docs/ROADMAP.md` | Active work, backlog | All |

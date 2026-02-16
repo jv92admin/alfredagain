@@ -2,7 +2,7 @@
 Alfred Core - Configuration and settings.
 
 CoreSettings contains only what the orchestration engine needs.
-Domain-specific settings live in domain packages (e.g., alfred_kitchen.config).
+Domain-specific settings live in domain packages (e.g., KitchenSettings, FPLSettings).
 """
 
 from functools import lru_cache
@@ -68,27 +68,3 @@ class _CoreSettingsProxy:
 
 
 core_settings = _CoreSettingsProxy()
-
-
-# ---------------------------------------------------------------------------
-# Backwards-compat: Settings, get_settings, settings proxy
-#
-# These exist so existing code doing `from alfred.config import settings`
-# continues to work. They instantiate KitchenSettings (the full Settings
-# class that includes Supabase fields) via lazy import.
-#
-# New core code should only depend on CoreSettings fields.
-# ---------------------------------------------------------------------------
-
-# Re-export Settings from kitchen for backwards compat
-def __getattr__(name: str):
-    if name == "Settings":
-        from alfred_kitchen.config import KitchenSettings
-        return KitchenSettings
-    if name == "get_settings":
-        from alfred_kitchen.config import get_settings
-        return get_settings
-    if name == "settings":
-        from alfred_kitchen.config import settings
-        return settings
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

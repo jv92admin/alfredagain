@@ -354,12 +354,15 @@ class ThinkContext:
 
         return "\n".join(lines)
 
-    def _get_active_entities(self, turns_window: int = 2) -> tuple[list[str], list[str]]:
+    def _get_active_entities(self) -> tuple[list[str], list[str]]:
         """Get active entities split into recent vs retained.
 
         Returns:
             (recent_refs, retained_refs) - Recent are automatic, retained are LLM-curated
         """
+        from alfred.domain import get_current_domain
+        turns_window = get_current_domain().get_entity_recency_window()
+
         ref_to_uuid = self.registry_data.get("ref_to_uuid", {})
         ref_turn_last_ref = self.registry_data.get("ref_turn_last_ref", {})
         ref_active_reason = self.registry_data.get("ref_active_reason", {})

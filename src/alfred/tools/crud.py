@@ -243,7 +243,13 @@ async def db_read(params: DbReadParams, user_id: str, middleware=None) -> list[d
         query = query.limit(params.limit)
 
     result = query.execute()
-    return result.data
+    records = result.data
+
+    # --- Middleware post-processing ---
+    if middleware:
+        records = await middleware.post_read(records, params.table, user_id)
+
+    return records
 
 
 def _sanitize_uuid_fields(record: dict) -> dict:

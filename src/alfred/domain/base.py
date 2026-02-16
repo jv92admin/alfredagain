@@ -139,6 +139,23 @@ class CRUDMiddleware:
         """
         return records
 
+    async def post_read(self, records: list[dict], table: str, user_id: str) -> list[dict]:
+        """
+        Post-process records after a read operation.
+
+        Can enrich records (e.g., translate integer FK IDs to names),
+        filter results, or augment with computed fields.
+
+        Args:
+            records: Rows returned from the database query
+            table: The table that was read
+            user_id: Current user's ID
+
+        Returns:
+            Modified records list (may be same list or new)
+        """
+        return records
+
     def deduplicate_batch(self, table: str, records: list[dict]) -> list[dict]:
         """
         Remove duplicate records from a batch insert.
@@ -330,6 +347,18 @@ class DomainConfig(ABC):
     # Schema/FK Resolution
     # =========================================================================
 
+    def get_fk_field_aliases(self) -> dict[str, str]:
+        """
+        Map non-standard FK field names to their standard equivalents.
+
+        Standard pattern: {table_singular}_id -> look up {table_plural} entity.
+        Aliases handle exceptions (e.g., parent_recipe_id -> recipe_id).
+
+        Returns:
+            Dict mapping non-standard FK field to standard equivalent.
+        """
+        return {}
+
     @abstractmethod
     def get_fk_enrich_map(self) -> dict[str, tuple[str, str]]:
         """
@@ -377,7 +406,6 @@ class DomainConfig(ABC):
         """
         ...
 
-    @abstractmethod
     def get_scope_config(self) -> dict[str, dict]:
         """
         Get cross-subdomain relationship configuration.
@@ -387,7 +415,25 @@ class DomainConfig(ABC):
         Returns:
             Dict with scope configuration
         """
-        ...
+        return {}
+
+    # =========================================================================
+    # Entity Context Configuration
+    # =========================================================================
+
+    def get_entity_recency_window(self) -> int:
+        """
+        Number of turns to consider entities as 'recent' (automatically active).
+
+        Entities referenced within this many turns are included in Think/Act
+        context without needing explicit Understand retention.
+
+        Override in domains with high-volume data tables (e.g., return 1).
+
+        Returns:
+            Number of turns. Default: 2.
+        """
+        return 2
 
     # =========================================================================
     # CRUD Configuration
@@ -400,10 +446,29 @@ class DomainConfig(ABC):
         The middleware provides pre_read/pre_write hooks for domain-specific
         query intelligence (semantic search, auto-includes, ingredient lookup, etc.).
 
+        Called once per CRUD operation by the executor (tools/crud.py).
+        Core does NOT cache the returned instance between CRUD calls.
+
+        - Stateless middleware: return a new instance each call (Kitchen pattern)
+        - Stateful middleware: cache the instance as a class attribute and return
+          the same object every call (FPL pattern — bridge dicts persist across calls)
+
         Returns:
             CRUDMiddleware instance, or None for raw CRUD without middleware
         """
         return None  # Default: no middleware
+
+    def get_prompt_log_adapter(self):
+        """
+        Return a DB adapter for prompt log storage, or None to disable.
+
+        Only domains with a prompt_logs table should return an adapter.
+        Core's prompt logger uses this for optional DB-based logging.
+
+        Returns:
+            A Supabase client (or compatible), or None to skip DB logging.
+        """
+        return None
 
     @abstractmethod
     def get_user_owned_tables(self) -> set[str]:

@@ -790,7 +790,9 @@ def build_act_entity_context(
     lines.append("")
 
     # Get active entities split by source
-    recent_refs, retained_refs = session_registry.get_active_entities(turns_window=2)
+    recent_refs, retained_refs = session_registry.get_active_entities(
+        turns_window=domain.get_entity_recency_window()
+    )
 
     # Section 1: Artifacts needing main record created (same as before)
     truly_pending = session_registry.get_truly_pending_artifacts()

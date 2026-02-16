@@ -53,14 +53,9 @@ This skill applies when working on LangGraph workflow, node implementations, pro
 
 ## Subdomains
 
-| Subdomain | Tables |
-|-----------|--------|
-| inventory | `inventory`, `ingredients` |
-| recipes | `recipes`, `recipe_ingredients` |
-| shopping | `shopping_list` |
-| meal_plans | `meal_plans` |
-| tasks | `tasks` |
-| preferences | `preferences` |
+Subdomains are domain-specific — defined via `DomainConfig.get_subdomain_registry()`. Each maps a user intent to a set of accessible tables. See kitchen's implementation in `skills/backend/kitchen.md` for the full table.
+
+A table can appear in multiple subdomains (cross-cutting access). Think routes user requests to the matching subdomain via description matching.
 
 ---
 
@@ -203,5 +198,5 @@ If Think sees entities in "Recent Context (last 2 turns)":
 
 - [docs/architecture/overview.md](../../docs/architecture/overview.md) — System architecture
 - [docs/architecture/sessions-context-entities.md](../../docs/architecture/sessions-context-entities.md) — Context engineering details
-- [docs/prompts/think-prompt-structure.md](../../docs/prompts/think-prompt-structure.md) — Think prompt assembly
-- [docs/prompts/act-prompt-structure.md](../../docs/prompts/act-prompt-structure.md) — Act prompt assembly
+- [docs/architecture/prompt-assembly.md](../../docs/architecture/prompt-assembly.md) — **Prompt deep dive:** fallback chain, 15-section Act assembly, per-node override patterns, all DomainConfig prompt methods
+- [docs/architecture/pipeline-stages.md](../../docs/architecture/pipeline-stages.md) — Pipeline flow, AlfredState, routing decisions

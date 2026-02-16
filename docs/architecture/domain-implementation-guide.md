@@ -389,6 +389,75 @@ def get_crud_middleware(self):
     return FPLCRUDMiddleware()
 ```
 
+### `post_read` Hook
+
+If your domain needs to transform results after a query (e.g., enrich integer FKs with names):
+
+```python
+class FPLCRUDMiddleware(CRUDMiddleware):
+
+    async def post_read(self, records: list[dict], table: str, user_id: str) -> list[dict]:
+        # Example: add manager name from integer FK
+        if table == "squads" and records:
+            for r in records:
+                r["manager_name"] = self._lookup_manager_name(r.get("manager_id"))
+        return records
+```
+
+The default `post_read` is a pass-through (returns records unchanged). Called in `crud.py` after query execution, before results are returned to the pipeline.
+
+### Stateful Middleware (Singleton Pattern)
+
+If your middleware holds state across CRUD calls (e.g., bridge dicts), cache the instance:
+
+```python
+class FPLConfig(DomainConfig):
+    _middleware = None
+
+    def get_crud_middleware(self):
+        if self._middleware is None:
+            self._middleware = FPLCRUDMiddleware()
+        return self._middleware
+```
+
+Core calls `get_crud_middleware()` once per CRUD operation (not per session). Without caching, stateful middleware loses its state between calls.
+
+---
+
+## 7b. Optional Configuration Methods
+
+These methods have sensible defaults. Override only when your domain needs different behavior.
+
+### Entity Recency Window
+
+Controls how many turns an entity stays "recent" (automatically included in Think/Act context):
+
+```python
+def get_entity_recency_window(self) -> int:
+    return 1  # FPL: evict data refs faster (default: 2)
+```
+
+### FK Field Aliases
+
+Maps non-standard FK field names to their standard equivalents for ref resolution:
+
+```python
+def get_fk_field_aliases(self) -> dict[str, str]:
+    return {"parent_recipe_id": "recipe_id"}  # Kitchen example
+```
+
+### Prompt Log Adapter
+
+Returns a DB client for prompt logging, or `None` to disable DB logging:
+
+```python
+def get_prompt_log_adapter(self):
+    from alfred_fpl.db.client import get_client
+    return get_client()  # Only if your DB has a prompt_logs table
+```
+
+Default: `None` (DB logging disabled, file logging still works with `ALFRED_LOG_PROMPTS=1`).
+
 ---
 
 ## 8. Prompts
@@ -519,7 +588,10 @@ Steps to go from zero to working domain:
 
 ### Optional Enhancements (Add Later)
 
-- [ ] `CRUDMiddleware` for query intelligence
+- [ ] `CRUDMiddleware` with `pre_read`/`post_read` for query intelligence
+- [ ] `get_entity_recency_window()` override (default: 2 turns)
+- [ ] `get_fk_field_aliases()` for non-standard FK naming
+- [ ] `get_prompt_log_adapter()` for DB-based prompt logging
 - [ ] Full prompt replacement content (Think, Act, Reply, Understand)
 - [ ] `SubdomainCompiler` for artifact→schema mapping
 - [ ] Bypass modes for interactive features

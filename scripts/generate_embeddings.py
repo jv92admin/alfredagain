@@ -20,7 +20,7 @@ from openai import OpenAI
 # Try to import from alfred, fallback to direct supabase if not in venv
 try:
     from alfred_kitchen.db.client import get_client
-    from alfred.config import settings
+    from alfred_kitchen.config import settings
     OPENAI_API_KEY = settings.openai_api_key
 except ImportError:
     from supabase import create_client, Client

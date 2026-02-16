@@ -95,33 +95,6 @@ test_id_registry_translates_uuid_to_ref
 test_workflow_routes_to_correct_subdomain
 ```
 
-## Phase-Specific Notes
-
-### Phase 0: DRY workflow.py
-- Extract shared logic to internal helpers
-- Do NOT change function signatures yet
-- Focus: reduce duplication, identify patterns
-
-### Phase 1: Define Interface
-- Protocol is abstract, implementation concrete
-- Don't wire up consumers yet
-- Focus: get the contract right
-
-### Phase 2: Wire Up Domain Config
-- One file at a time
-- Keep old constants as deprecated aliases
-- Focus: prove the abstraction works
-
-### Phase 3: Extract Personas
-- Large file moves, watch imports
-- Test persona rendering explicitly
-- Focus: clean separation of content
-
-### Phase 4: Package Extraction
-- Create alfred-core as sibling directory
-- Use relative pip install for testing
-- Focus: clean dependency graph
-
 ## Red Flags
 
 Stop and reassess if you see:
@@ -140,24 +113,14 @@ If something breaks:
 4. Fix that one thing
 5. Re-apply other changes incrementally
 
-## Phase 3+ Deferred Items
+## Archive: Core/Kitchen Extraction (Feb 2026)
 
-Kitchen-specific code identified during Phase 2 that needs extraction in later phases:
+Completed extraction notes preserved for reference. See `docs/architecture/core-domain-architecture.md` for the resulting two-package design.
 
-### id_registry.py (Phase 3)
-- **Lines 91-92**: Recipe-specific detail tracking initialization
-- **Lines 219-224**: `_compute_entity_label()` has special meal_plan formatting
-- **Lines 274-300**: Recipe detail tracking (`_track_recipe_read_level`, `last_read_level`, `last_full_turn`)
-- **Line 658**: Hardcoded FK fallback set `{"recipe_id", "ingredient_id", "meal_plan_id", "task_id"}`
+**Extraction items — ALL COMPLETE (Phase 6, 2026-02-15):**
+1. ~~`db/__init__.py` shim~~ — removed (D3)
+2. ~~`config.py` shim~~ — removed (D2)
+3. ~~`parent_recipe_id` edge case~~ — moved to `get_fk_field_aliases()` (K1)
+4. ~~`pyproject.toml` split~~ — core deps + `[kitchen]`/`[fpl]` extras (P1)
 
-### act.py (Phase 3)
-- **Lines 560-598**: `_normalize_subdomain()` has kitchen-specific subdomain aliases
-- **Lines 1984-1992**: `table_map` in `act_quick_node()` hardcodes kitchen tables
-- **Line 66**: `TRACKED_ENTITY_TYPES` constant lists kitchen-specific types
-
-### Action Items
-When tackling Phase 3:
-1. Move recipe/meal-specific tracking logic to KITCHEN_DOMAIN
-2. Add `get_subdomain_aliases()` method to DomainConfig for normalize_subdomain
-3. Replace TRACKED_ENTITY_TYPES with `domain.entities.keys()`
-4. Add FK fallback configuration to DomainConfig or derive from entities
+`grep -r "alfred_kitchen" src/alfred/` returns zero results.

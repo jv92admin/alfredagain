@@ -44,29 +44,17 @@ def get_current_domain() -> DomainConfig:
     """
     Get the currently registered domain.
 
-    Falls back to kitchen domain auto-import for backwards compatibility.
-    This fallback will be removed in Phase 4b when all entry points
-    use explicit register_domain() calls.
-
     Returns:
         The active DomainConfig implementation
 
     Raises:
-        RuntimeError: If no domain is registered (after fallback removal)
+        RuntimeError: If no domain has been registered via register_domain()
     """
-    global _current_domain
     if _current_domain is None:
-        # Backwards-compat fallback — import alfred_kitchen triggers registration
-        import alfred_kitchen  # noqa: F401
-        if _current_domain is None:
-            raise RuntimeError(
-                "No domain registered. Import alfred_kitchen or call register_domain()."
-            )
+        raise RuntimeError(
+            "No domain registered. Call register_domain() at app startup."
+        )
     return _current_domain
-
-
-# Deprecated alias — use register_domain() instead
-set_current_domain = register_domain
 
 
 __all__ = [
@@ -75,5 +63,4 @@ __all__ = [
     "SubdomainDefinition",
     "register_domain",
     "get_current_domain",
-    "set_current_domain",  # deprecated alias
 ]

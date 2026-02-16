@@ -49,7 +49,7 @@ async def chat_loop(verbose: bool = False):
     """Main chat loop."""
     from alfred.graph.workflow import run_alfred
     from alfred.memory.conversation import initialize_conversation
-    from alfred.config import settings
+    from alfred_kitchen.config import settings
     
     logger = logging.getLogger("chat")
     
