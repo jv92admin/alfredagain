@@ -265,4 +265,9 @@ git diff src/alfred/ → empty (zero core changes)
 - [ ] `alfred` entry point moves to kitchen's repo
 - [ ] This repo becomes core-only
 
+### Skills/Agents to Consider for Phase X
+- **Contract enforcement skill** — knows core's public API surface (DomainConfig protocol, CRUD contracts, pipeline hooks). Can answer "if I change X, what breaks downstream?" Codifies knowledge currently spread across `domain-implementation-guide.md`, `core-public-api.md`, and domain skill files.
+- **Package publishing skill** — PyPI metadata, semver, changelog conventions, `__version__` management, release checklist.
+- **Core docs upgrade** — current docs assume "you, building domains in the same repo." Once it's `pip install alfred`, need a getting-started guide for strangers. Different audience, different bar.
+
 **Why this matters:** Publishing core as a package is the real unlock. New developers `pip install alfred`, implement `DomainConfig`, and have a working multi-agent assistant for their domain. Each split will surface documentation gaps, missing abstractions, and seam friction — that's the point.
