@@ -43,15 +43,9 @@ RUN apt-get update && apt-get install -y \
 # Copy all package files (need src/ for pip install to work)
 COPY pyproject.toml README.md ./
 COPY src/ ./src/
-COPY prompts/ ./prompts/
 
-# Install Python dependencies
-RUN pip install --no-cache-dir .
-
-# Copy prompts to where the installed package can find them
-# The code looks 5 levels up from site-packages/alfred/graph/nodes/
-RUN mkdir -p /usr/local/lib/python3.11/prompts && \
-    cp -r prompts/* /usr/local/lib/python3.11/prompts/
+# Install Python dependencies (kitchen extras for web server)
+RUN pip install --no-cache-dir ".[kitchen]"
 
 # Copy built frontend from Stage 1
 COPY --from=frontend-builder /frontend/dist ./frontend/dist
