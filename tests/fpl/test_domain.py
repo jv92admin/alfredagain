@@ -29,7 +29,7 @@ class TestEntities:
     """Test entity definitions."""
 
     def test_entity_count(self):
-        assert len(FPL_DOMAIN.entities) == 11
+        assert len(FPL_DOMAIN.entities) == 12
 
     def test_entity_keys_are_table_names(self):
         """Entity dict must be keyed by table name, not type_name."""
@@ -44,6 +44,7 @@ class TestEntities:
             "players", "teams", "manager_links", "leagues",
             "squads", "player_gameweeks", "player_snapshots",
             "fixtures", "transfers", "transfer_plans", "watchlist",
+            "league_standings",
         }
         assert required == set(FPL_DOMAIN.entities.keys())
 

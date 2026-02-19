@@ -553,6 +553,23 @@ class DomainConfig(ABC):
         """
         ...
 
+    def compute_entity_label_from_fks(
+        self, entity_type: str, fk_labels: dict[str, str], ref: str
+    ) -> str:
+        """
+        Build a label from resolved FK labels (post-translation fallback).
+
+        Called when the primary label computation returned the ref (no label).
+        Receives a dict mapping FK field names to their resolved labels
+        (e.g., {"home_team_id": "ARS", "away_team_id": "BUR"}).
+
+        Override for entities whose identity is defined by their FKs
+        (e.g., fixtures: "ARS v BUR").
+
+        Default: returns ref (no change).
+        """
+        return ref
+
     def get_entity_data_legend(self, entity_type: str) -> str | None:
         """
         Get explanatory legend for entity-specific data tracking.

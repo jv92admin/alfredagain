@@ -54,6 +54,7 @@ all = ["alfred[kitchen,fpl,dev]"]
 
 [project.scripts]
 alfred = "alfred_kitchen.main:app"
+alfred-fpl = "alfred_fpl.main:app"
 
 [build-system]
 requires = ["hatchling"]

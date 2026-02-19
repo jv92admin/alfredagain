@@ -39,8 +39,8 @@ Most FPL data is per-gameweek. Default to current GW unless the step specifies o
   "table": "player_gameweeks",
   "filters": [
     {"field": "player_id", "op": "=", "value": "player_1"},
-    {"field": "event", "op": ">=", "value": 20},
-    {"field": "event", "op": "<=", "value": 25}
+    {"field": "gameweek", "op": ">=", "value": 20},
+    {"field": "gameweek", "op": "<=", "value": 25}
   ]
 }
 ```

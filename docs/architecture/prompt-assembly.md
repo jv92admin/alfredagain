@@ -63,7 +63,7 @@ Core templates live in `src/alfred/prompts/templates/`:
 
 ### Act Template Layering
 
-The Act node is unique — it has 6 template files that get composed into a single system prompt. The assembly order depends on step type:
+The Act node is unique — it has 6 template files that get composed into a single system prompt. The assembly order depends on the step's execution pattern:
 
 ```
 base.md              ← always included (execution engine role)
@@ -78,7 +78,7 @@ Joined with `\n\n---\n\n` separators (see [act.py:338-381](src/alfred/graph/node
 
 ## 3. Act Prompt Deep Dive
 
-The Act node has the most complex prompt assembly because it handles 4 step types with different requirements and loops within a step.
+The Act node has the most complex prompt assembly because it handles 4 execution patterns with different requirements and loops within a step.
 
 ### System Prompt Assembly
 
@@ -99,7 +99,7 @@ Kitchen provides full replacement prompts via [act_content.py](src/alfred_kitche
 
 ### The 15 Sections (Assembly Order)
 
-The final prompt is joined with `\n\n` separators. Sections are ordered for optimal LLM attention:
+The final prompt is joined with `\n\n` separators. Sections are ordered for optimal LLM attention. Each pattern determines which of these sections are relevant:
 
 | # | Section | Source | When Included |
 |---|---------|--------|---------------|

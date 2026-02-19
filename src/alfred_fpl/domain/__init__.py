@@ -149,6 +149,14 @@ class FPLConfig(DomainConfig):
                 fk_fields=["player_in_id", "player_out_id"],
                 label_fields=["player_in_id", "player_out_id"],
             ),
+            # --- League standings ---
+            "league_standings": EntityDefinition(
+                type_name="standing",
+                table="league_standings",
+                primary_field="manager_name",
+                fk_fields=[],
+                label_fields=["manager_name", "team_name"],
+            ),
             # --- Watchlist ---
             "watchlist": EntityDefinition(
                 type_name="watch",
@@ -305,8 +313,14 @@ class FPLConfig(DomainConfig):
         return SEMANTIC_NOTES
 
     def get_fallback_schemas(self) -> dict[str, str]:
-        """Get hardcoded schema fallbacks (empty for MVP)."""
-        return {}
+        """Get hardcoded schema fallbacks for all 6 subdomains.
+
+        Required because the FPL Supabase instance does not have the
+        get_table_columns RPC function. Without these, the LLM sees
+        'Schema unavailable' and cannot construct valid queries.
+        """
+        from alfred_fpl.domain.schema import FALLBACK_SCHEMAS
+        return FALLBACK_SCHEMAS
 
     def get_scope_config(self) -> dict[str, dict]:
         """Get cross-subdomain relationship configuration (empty for MVP)."""
@@ -409,6 +423,10 @@ class FPLConfig(DomainConfig):
         # League
         if entity_type == "league" and record.get("name"):
             return record["name"]
+        # Standing (league)
+        if entity_type == "standing" and record.get("manager_name"):
+            team = record.get("team_name", "")
+            return f"{record['manager_name']} ({team})" if team else record["manager_name"]
         # Generic: try common fields
         if record.get("web_name"):
             return record["web_name"]
@@ -419,6 +437,24 @@ class FPLConfig(DomainConfig):
         if record.get("label"):
             return record["label"]
         # Fallback
+        return ref
+
+    def compute_entity_label_from_fks(
+        self, entity_type: str, fk_labels: dict[str, str], ref: str
+    ) -> str:
+        """Build composite labels from resolved FK labels."""
+        if entity_type == "fix":
+            home = fk_labels.get("home_team_id", "")
+            away = fk_labels.get("away_team_id", "")
+            if home and away:
+                return f"{home} v {away}"
+        if entity_type == "xfer":
+            pin = fk_labels.get("player_in_id", "")
+            pout = fk_labels.get("player_out_id", "")
+            if pin and pout:
+                return f"{pout} → {pin}"
+            if pin:
+                return f"In: {pin}"
         return ref
 
     def compute_artifact_label(

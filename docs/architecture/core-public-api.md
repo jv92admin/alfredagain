@@ -52,7 +52,7 @@ What core gives a domain for free:
 
 | Capability | Module | What You Get |
 |-----------|--------|-------------|
-| **LLM pipeline** | `graph/workflow.py` | Understand → Think → Act (loop) → Reply → Summarize with conditional routing, 3 entry paths |
+| **LLM pipeline** | `graph/workflow.py` | Understand → Think → Act (loop) → Reply → Summarize with conditional routing, 3 entry paths. Act dispatches each step according to its execution pattern (Read, Analyze, Generate, Write), loading pattern-specific tools, prompts, and context |
 | **Entity lifecycle** | `core/id_registry.py` | UUID→human refs (`recipe_1`), detail level tracking, FK enrichment, cross-turn persistence |
 | **CRUD execution** | `tools/crud.py` | Filter building (12 operators), ref↔UUID translation, user_id scoping, batch manifests |
 | **Conversation memory** | `memory/conversation.py` | Turn history with compression, engagement summaries, context windowing (full vs condensed) |
@@ -78,7 +78,7 @@ These are the protocols and hooks a domain implements to customize core behavior
 
 [domain/base.py:156](src/alfred/domain/base.py#L156) — the central protocol. See [core-domain-architecture.md](core-domain-architecture.md) for the full method census.
 
-24 abstract methods define what a domain **is** (entities, subdomains, personas). 42 default methods provide fallbacks that a domain can progressively override.
+23 abstract methods define what a domain **is** (entities, subdomains, personas). 43 default methods provide fallbacks that a domain can progressively override.
 
 ### DatabaseAdapter
 
@@ -99,11 +99,12 @@ Returned by `DomainConfig.get_db_adapter()`. Core's CRUD executor calls `adapter
 ```python
 class CRUDMiddleware:
     async def pre_read(self, params, user_id) -> ReadPreprocessResult
+    async def post_read(self, records, table, user_id) -> list[dict]
     async def pre_write(self, table, records) -> list[dict]
     def deduplicate_batch(self, table, records) -> list[dict]
 ```
 
-Returned by `DomainConfig.get_crud_middleware()`. Fires inside `execute_crud()` before database operations. Default: pass-through (no middleware).
+Returned by `DomainConfig.get_crud_middleware()`. `pre_read` and `pre_write` fire before database operations; `post_read` fires after the query returns. Default: pass-through (no middleware).
 
 ### SubdomainCompiler
 
@@ -175,7 +176,7 @@ Single `pyproject.toml` at repo root builds both packages:
 name = "alfred"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/alfred", "src/alfred_kitchen", "src/onboarding"]
+packages = ["src/alfred", "src/alfred_kitchen", "src/alfred_fpl", "src/onboarding"]
 ```
 
 ### What Standalone `alfred` Would Need
@@ -198,37 +199,23 @@ dependencies = [
 
 **Not in core:** `supabase`, `fastapi`, `uvicorn`, `recipe-scrapers`, `httpx`, `bcrypt`, `typer`, `rich`
 
-### Backwards-Compat Shims to Remove
+### Import Boundary
 
-Three `__getattr__` shims in core currently import from `alfred_kitchen` for backwards compatibility. These must be removed for standalone extraction:
-
-| File | Shim | What It Redirects |
-|------|------|-------------------|
-| [db/__init__.py:15](src/alfred/db/__init__.py#L15) | `get_client` → `alfred_kitchen.db.client` | Supabase client access |
-| [config.py:84](src/alfred/config.py#L84) | `Settings`, `get_settings`, `settings` → `alfred_kitchen.config` | Kitchen-specific config |
-| [tools/schema.py:344](src/alfred/tools/schema.py#L344) | 6 constants → `get_current_domain()` | Already routes through DomainConfig (safe) |
-
-The `tools/schema.py` shim is already clean — it routes through `get_current_domain()`, not a direct kitchen import. The `db/__init__.py` and `config.py` shims are the two that would break standalone core.
-
-### What Breaks When Shims Are Removed
-
-- `from alfred.db import get_client` → must change to `from alfred_kitchen.db.client import get_client`
-- `from alfred.config import settings` → must change to `from alfred_kitchen.config import settings` (or use `from alfred.config import core_settings` for core-only fields)
-
-All such callers are already in `alfred_kitchen/` or `scripts/` — core code doesn't use these shims.
-
-### Import Boundary Enforcement
+Core has zero imports from any domain package. All backwards-compat shims were removed during the FPL domain build.
 
 ```bash
-# Must return zero hits for standalone core:
+# Returns zero hits — core is fully domain-agnostic:
 grep -rn "from alfred_kitchen" src/alfred/ --include="*.py"
-
-# Currently returns hits in __getattr__ shims only
+grep -rn "from alfred_fpl" src/alfred/ --include="*.py"
 ```
+
+- `db/__init__.py` exports only `DatabaseAdapter` — no `get_client` shim
+- `config.py` exports only `CoreSettings`, `get_core_settings()`, `core_settings` — no domain settings shim
+- `tools/schema.py` routes through `get_current_domain()` — clean indirection via `DomainConfig`
 
 ### When to Extract
 
-Extraction is deferred to Phase 5+ (after FPL domain validates the protocol). The mono-repo approach works well for now — one commit changes protocol + all consumers. When a second domain is concrete, extraction becomes worthwhile.
+The FPL domain has validated the protocol — two production domains (Kitchen, FPL) now use the same core. Extraction into a standalone `pip install alfred` package is feasible whenever the mono-repo approach becomes a constraint.
 
 ---
 

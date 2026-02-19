@@ -436,7 +436,7 @@ What's next?
 - Need data? → `{"action": "tool_call", "tool": "db_read", "params": {"table": "...", "filters": [...], "limit": N}}`
 - Need to create? → `{"action": "tool_call", "tool": "db_create", "params": {"table": "...", "data": {...}}}`
 
-**IMPORTANT:** When completing, include a brief note with IDs or key info the next step might need."""
+**IMPORTANT:** When completing, write a `note_for_next_step` that says what you accomplished (e.g. "Read user's 15 squad players") and which IDs/refs the next step should use."""
 
 
 

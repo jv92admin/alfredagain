@@ -191,7 +191,8 @@ class SessionIdRegistry:
         
         for record in records:
             new_record = record.copy()
-            
+            ref = None  # May not be assigned if record lacks 'id'
+
             # Translate primary ID
             if "id" in record and record["id"]:
                 uuid = str(record["id"])
@@ -223,9 +224,13 @@ class SessionIdRegistry:
                         tracking["full_turn"] = self.current_turn
                     self.ref_detail_tracking[ref] = tracking
                 
-                # Compute label based on entity type
+                # Compute label based on entity type.
+                # Don't regress: if we already have a real label (not the ref),
+                # only overwrite it if the new label is also real.
                 label = self._compute_entity_label(record, entity_type, ref)
-                self.ref_labels[ref] = str(label)
+                existing_label = self.ref_labels.get(ref)
+                if label != ref or not existing_label or existing_label == ref:
+                    self.ref_labels[ref] = str(label)
                 
                 # V4 CONSOLIDATION: Temporal tracking
                 if ref not in self.ref_turn_created:
@@ -306,8 +311,25 @@ class SessionIdRegistry:
                         translated_nested.append(item)
                 new_record[nested_key] = translated_nested
             
+            # Post-FK fallback: build label from resolved FK labels for entities
+            # whose label is still the ref (e.g., fixtures → "ARS v BUR").
+            if ref and self.ref_labels.get(ref) == ref and fk_fields:
+                fk_label_parts = {}
+                for fk_field in fk_fields:
+                    fk_ref_val = new_record.get(fk_field)
+                    if isinstance(fk_ref_val, str) and fk_ref_val in self.ref_labels:
+                        fk_label = self.ref_labels[fk_ref_val]
+                        if fk_label != fk_ref_val:
+                            fk_label_parts[fk_field] = fk_label
+                if fk_label_parts:
+                    fk_based_label = domain.compute_entity_label_from_fks(
+                        entity_type, fk_label_parts, ref
+                    )
+                    if fk_based_label and fk_based_label != ref:
+                        self.ref_labels[ref] = fk_based_label
+
             translated.append(new_record)
-        
+
         return translated
     
     def register_generated(

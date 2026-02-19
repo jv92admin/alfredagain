@@ -223,7 +223,7 @@ When prior steps or turns have loaded entities, reference them by ID:
   "table": "player_gameweeks",
   "filters": [
     {"field": "player_id", "op": "in", "value": ["player_1", "player_3"]},
-    {"field": "event", "op": ">=", "value": 20}
+    {"field": "gameweek", "op": ">=", "value": 20}
   ]
 }
 ```
@@ -262,8 +262,8 @@ Use `or_filters` (top-level param) for multiple player searches:
   "table": "player_gameweeks",
   "filters": [
     {"field": "player_id", "op": "=", "value": "player_1"},
-    {"field": "event", "op": ">=", "value": 20},
-    {"field": "event", "op": "<=", "value": 25}
+    {"field": "gameweek", "op": ">=", "value": 20},
+    {"field": "gameweek", "op": "<=", "value": 25}
   ]
 }
 ```

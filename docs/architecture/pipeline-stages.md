@@ -181,14 +181,16 @@ class ThinkStep(BaseModel):
     group: int = 0                                              # Parallelization group
 ```
 
-**Step types and their LLM complexity mapping** (`state.py:96`):
+**Execution patterns** — each `step_type` defines an I/O pattern that controls what tools Act loads, what context it provides, and which model tier it uses (`state.py:96`):
 
-| Step Type | Purpose | Complexity |
-|-----------|---------|-----------|
-| `read` | Fetch data via `db_read` | low |
-| `analyze` | Reason over data (no CRUD) | medium |
-| `generate` | Create new content (no CRUD) | high |
-| `write` | Persist via `db_create`/`db_update`/`db_delete` | low |
+| Pattern | Purpose | Complexity | Why |
+|---------|---------|-----------|-----|
+| `read` | Pull data from external sources (`db_read`) | low | Query construction is mechanical |
+| `analyze` | Reason over data already in context (no CRUD) | medium | Reasoning quality matters |
+| `generate` | Produce structured artifacts (no CRUD) | high | Structure adherence + creative quality |
+| `write` | Push data to destinations (`db_create`/`db_update`/`db_delete`) | low | Execution is mechanical |
+
+Complexity tiers map to model selection via `llm/model_router.py` — low uses a fast model, high uses the most capable. These tiers are tunable; the pattern abstraction means a domain or future skill system could override per-pattern model selection without changing the dispatch logic.
 
 **Group-based parallelization:** Steps with the same `group` number have no dependencies and can theoretically run concurrently. Groups execute in order: 0 → 1 → 2.
 
@@ -221,7 +223,20 @@ Has a `model_validator` (`state.py:273`) that auto-corrects `plan_direct` with e
 **Function:** `act_node()` at line 980
 **LLM call:** Yes, per step iteration — structured output → `ActDecision`
 
-Act is the **execution engine**. It executes Think's plan step-by-step, making CRUD calls and managing entity lifecycle.
+Act is the **execution engine**. It executes Think's plan step-by-step, dispatching each step according to its execution pattern.
+
+### Pattern-Based Dispatch
+
+Act loads different tools, prompts, and context based on the step's `step_type`:
+
+| Pattern | Tools Available | System Prompt | Context Loaded | Output |
+|---------|----------------|---------------|----------------|--------|
+| `read` | `db_read` | `base.md` + `crud.md` + `read.md` | Schema, prior results | Tool output (rows) |
+| `write` | `db_create`, `db_update`, `db_delete` | `base.md` + `crud.md` + `write.md` | Schema, artifacts, batch manifest | Tool output (confirmation) |
+| `analyze` | None (text-only) | `base.md` + `analyze.md` | Prior step results, profile, guidance | LLM reasoning |
+| `generate` | None (text-only) | `base.md` + `generate.md` | Profile, guidance, prior data | LLM structured content |
+
+The dispatch happens in `_get_system_prompt(step_type)` at [act.py:338](src/alfred/graph/nodes/act.py#L338) and in `_build_step_type_sections()` at [injection.py:323](src/alfred/prompts/injection.py#L323). When a domain provides full replacement prompts via `get_act_prompt_content(step_type)`, the template layering is bypassed entirely. See [prompt-assembly.md](prompt-assembly.md) for details.
 
 ### Step Execution Loop
 

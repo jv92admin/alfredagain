@@ -58,3 +58,38 @@ Beyond the 6 findings, Phase 6 also resolved:
 - **`pyproject.toml` dependency split** — Core deps separated from `[kitchen]` extras (recipe-scrapers, extruct, fastapi, uvicorn, bcrypt, python-multipart, sse-starlette).
 
 **Exit criterion verified:** `grep -r "alfred_kitchen" src/alfred/` returns zero results.
+
+---
+
+## Phase 7A: Live Run Findings
+
+## Finding 7: `FILTER_SCHEMA` in Core Contains Kitchen-Specific Content — OPEN
+
+**Found during:** Phase 7A, live chat run prompt log audit
+**Location:** `tools/schema.py:288-314` — `FILTER_SCHEMA` constant
+**Impact:** The `similar` operator docs and `_semantic` filter examples ("light summer dinner", "quick comfort food", recipes) are Kitchen-specific but hardcoded in core. Every domain's Act prompt inherits this Kitchen content. FPL users see recipe-oriented semantic search docs in their prompts.
+**Suggested fix:** Make `FILTER_SCHEMA` domain-configurable or move domain-specific operators (semantic search) to a DomainConfig method (e.g., `get_custom_filter_operators()`). The base operators (`=`, `>`, `<`, `in`, `ilike`, `is_null`) stay in core; domain-specific ones are injected.
+
+## Finding 8: `get_table_columns` RPC Assumed Available — OPEN
+
+**Found during:** Phase 7A, live chat runs — all tables show "Schema unavailable"
+**Location:** `tools/schema.py:135` — `client.rpc("get_table_columns", ...)`
+**Impact:** Core calls a Supabase RPC function `get_table_columns` to discover table schemas. This function only exists in Kitchen's Supabase instance. Without it, the fallback path works but requires `get_fallback_schemas()` to be populated — a method that was documented as "dead/minimal stub immediately." In reality, it's **load-bearing** for any domain without the RPC function.
+**Resolution (FPL-side):** Implemented `FALLBACK_SCHEMAS` for all 6 subdomains with real column definitions.
+**Suggested core fix:** Document that `get_fallback_schemas()` is required unless the RPC function exists. Consider making schema discovery domain-configurable (RPC name, or an alternative column-listing approach).
+
+## Finding 9: `translate_read_output` Assumes `id` in Every Record — RESOLVED
+
+**Found during:** Phase 7B, middleware crash investigation
+**Location:** `core/id_registry.py:192-332` — `translate_read_output` method
+**Impact:** The `ref` variable is only assigned inside `if "id" in record and record["id"]:`. If a record lacks `id` (e.g., due to middleware column subsetting), `ref` is used uninitialized on line 315 → `UnboundLocalError`. Any domain that uses headline columns without `id` hits this crash.
+**Resolution:** Added `ref = None` initialization before the loop. FPL-side: added `id` to all `HEADLINE_COLUMNS` entries.
+**Implicit contract:** Middleware column subsetting MUST always include `id`. Core should document this or enforce it.
+
+## Finding 10: "All IDs" Step Result Directive Causes Act Scope Creep — RESOLVED
+
+**Found during:** Phase 7C, prompt log analysis (step 64_act from run 20260216_014941)
+**Location:** `graph/nodes/act.py:693-699` — `_format_current_step_results()`
+**Impact:** After every `db_read`, core auto-appends `**All IDs (N):** Use these in 'in' filter for next step` with all record IDs. The directive language ("Use these") causes Act to freelance — making additional reads not in Think's plan. Observed: Act read fixtures after a squad read instead of following Think's step. The `note_for_next_step` mechanism already exists for cross-step context, making the directive redundant and competing.
+**Resolution:** Softened to `**IDs from this read (N):**` (informational). Improved `note_for_next_step` nudge in `injection.py` to ask Act to describe what it accomplished and which IDs the next step should use.
+**Broader lesson:** System-generated instructions in step results compete with Think's plan. Keep step results factual; let the LLM's own `note_for_next_step` carry intent.

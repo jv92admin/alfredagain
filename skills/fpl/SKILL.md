@@ -52,8 +52,15 @@ src/alfred_fpl/
 - Default limits (50) on large reference tables
 - Headline column defaults on players, player_gameweeks
 
+## Framework Validation Role
+
+FPL is the second domain — the one that proves the API. Kitchen couldn't surface implicit contracts because it was built simultaneously with core. Every friction point FPL surfaces (label regression, FK ordering, composite labels, stateful middleware) is a pattern that domain #3 will hit. Document them — they become the framework guide.
+
+**Key insight:** The more FPL is refined, the more it solidifies the seam — the metadata and contract required to snap on another domain. See `docs/fpl/implementation-notes.md` (Appendix: Lessons from FPL) for the 5 pattern categories discovered so far: entity design, label resolution, FK enrichment, middleware patterns, prompt tuning.
+
 ## When in Doubt
 
 1. Read Kitchen's implementation first
 2. Then adapt for FPL's data model
 3. Flag friction in `docs/fpl/core-findings.md`
+4. Document patterns in `docs/fpl/implementation-notes.md` — they're the framework guide raw material

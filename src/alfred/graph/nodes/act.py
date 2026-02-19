@@ -690,12 +690,11 @@ def _format_current_step_results(tool_results: list[tuple], tool_calls_made: int
                     lines.extend(formatted)
                     if len(result) > 50:
                         lines.append(f"  ... and {len(result) - 50} more")
-                    # Summary of all IDs for easy use in next query
+                    # Summary of record IDs (informational — let note_for_next_step carry intent)
                     ids = [str(r.get("id")) for r in result if isinstance(r, dict) and r.get("id")]
                     if ids:
                         lines.append("")
-                        lines.append(f"**All IDs ({len(ids)}):** Use these in `in` filter for next step")
-                        # Show full IDs for copy-paste (these are what Act needs)
+                        lines.append(f"**IDs from this read ({len(ids)}):**")
                         lines.append(f"```\n{ids}\n```")
             else:
                 lines.append(f"Result: `{result}`")

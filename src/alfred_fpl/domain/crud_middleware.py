@@ -17,7 +17,7 @@ from alfred.domain.base import CRUDMiddleware, ReadPreprocessResult
 logger = logging.getLogger(__name__)
 
 # Tables that use integer manager_id (need UUID->integer translation)
-MANAGER_SCOPED_TABLES = {"squads", "transfers", "manager_seasons", "league_standings"}
+MANAGER_SCOPED_TABLES = {"squads", "transfers", "manager_seasons"}
 
 # Tables that use integer league_id
 LEAGUE_SCOPED_TABLES = {"league_standings"}
@@ -43,11 +43,11 @@ DEFAULT_LIMITS = {
 # Headline columns -- used when LLM doesn't specify columns
 HEADLINE_COLUMNS = {
     "players": [
-        "web_name", "team_id", "position_id", "price",
+        "id", "web_name", "team_id", "position_id", "price",
         "total_points", "form", "status",
     ],
     "player_gameweeks": [
-        "player_id", "gameweek", "total_points", "minutes",
+        "id", "player_id", "gameweek", "total_points", "minutes",
         "goals_scored", "assists", "bonus",
     ],
 }
@@ -88,6 +88,18 @@ class FPLMiddleware(CRUDMiddleware):
         table = params.table
         filters = list(params.filters) if params.filters else []
         modified = False
+
+        # --- Strip null filters (LLM sometimes passes null values) ---
+        null_filter_indices = [
+            i for i, f in enumerate(filters)
+            if f.value is None
+        ]
+        if null_filter_indices:
+            filters = [f for i, f in enumerate(filters) if i not in null_filter_indices]
+            modified = True
+            logger.info(
+                "FPL middleware: stripped %d null-value filters", len(null_filter_indices)
+            )
 
         # --- Manager ID translation ---
         if table in MANAGER_SCOPED_TABLES:

@@ -190,9 +190,12 @@ The middleware pattern separates domain intelligence from the generic CRUD execu
 ```python
 class CRUDMiddleware:
     async def pre_read(self, params, user_id) -> ReadPreprocessResult
+    async def post_read(self, records, table, user_id) -> list[dict]
     async def pre_write(self, table, records) -> list[dict]
     def deduplicate_batch(self, table, records) -> list[dict]
 ```
+
+`post_read()` fires after the database query returns, before results are passed back to the pipeline. Use it to enrich records (e.g., translate integer FK IDs to names) or filter results that can't be filtered at the query level. Default: pass-through (returns records unchanged).
 
 ### ReadPreprocessResult (`domain/base.py:76`)
 
@@ -210,7 +213,7 @@ The return type of `pre_read()`. Encapsulates all modifications to apply to a re
 
 ```
 execute_crud()
-    ├── db_read:   middleware.pre_read()  → modify query → execute → return
+    ├── db_read:   middleware.pre_read()  → modify query → execute → middleware.post_read() → return
     ├── db_create: middleware.pre_write() → enrich records → execute
     │              middleware.deduplicate_batch() → dedup batch → execute
     ├── db_update: (no middleware hooks)
@@ -312,6 +315,7 @@ The LLM sees both the ref and the human-readable name.
 | Ref translation | `_translate_input_params()`, `_translate_output()` | — (handled by core SessionIdRegistry) |
 | FK enrichment | `_enrich_lazy_registrations()`, label injection | `get_fk_enrich_map()` — FK field → (table, name_col) |
 | Read pre-processing | Calls `middleware.pre_read()`, applies result | `CRUDMiddleware.pre_read()` — semantic search, auto-includes, etc. |
+| Read post-processing | Calls `middleware.post_read()` after query | `CRUDMiddleware.post_read()` — record enrichment, computed fields |
 | Write pre-processing | Calls `middleware.pre_write()` + `deduplicate_batch()` | `CRUDMiddleware.pre_write()` — record enrichment |
 | Payload safety | NUL byte stripping, UUID field sanitization | — |
 | Read rerouting | `_try_reroute_pending_read()` for `gen_*` refs | — (uses SessionIdRegistry data) |

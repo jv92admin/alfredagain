@@ -126,7 +126,9 @@ Common queries: "show my squad", "who's my captain?", "what's my team value?", "
 """,
     "scouting": """## Examples
 
-Filter players: `{"tool": "db_read", "params": {"table": "players", "filters": [{"field": "position_id", "op": "=", "value": "pos-mid"}], "columns": ["web_name", "team_id", "price", "form", "total_points", "status"], "order_by": "form", "order_dir": "desc", "limit": 20}}`
+Find midfielders: First read positions to get the MID UUID: `{"tool": "db_read", "params": {"table": "positions", "filters": [{"field": "short_name", "op": "=", "value": "MID"}], "limit": 1}}`. Then use the returned id to filter players: `{"tool": "db_read", "params": {"table": "players", "filters": [{"field": "position_id", "op": "=", "value": "<position_uuid_from_step_1>"}, {"field": "price", "op": "<=", "value": 8.0}], "columns": ["id", "web_name", "team_id", "price", "form", "total_points", "status"], "order_by": "form", "order_dir": "desc", "limit": 20}}`
+
+Find by name: `{"tool": "db_read", "params": {"table": "players", "filters": [{"field": "web_name", "op": "ilike", "value": "%Salah%"}]}}`
 
 Common queries: "midfielders under 8m", "compare Salah and Saka", "show me differentials", "top scorers"
 """,
@@ -193,3 +195,344 @@ EMPTY_RESPONSES = {
 
 # Positions lookup for filter resolution
 POSITIONS = {"GKP": 1, "DEF": 2, "MID": 3, "FWD": 4}
+
+
+# =============================================================================
+# Fallback Schemas (used when get_table_columns RPC doesn't exist)
+# =============================================================================
+# The FPL Supabase instance does not have the get_table_columns RPC function.
+# Without fallback schemas, the LLM sees "Schema unavailable" for every table
+# and must guess column names — causing most queries beyond simple squad reads
+# to fail. These schemas are the LLM's view of the DB structure.
+
+FALLBACK_SCHEMAS: dict[str, str] = {
+    "squad": """## Available Tables (subdomain: squad)
+
+### squads
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| manager_id | integer | No |
+| manager_name | text | Yes |
+| player_id | uuid | No |
+| gameweek | integer | No |
+| slot | integer | No |
+| multiplier | integer | No |
+| is_captain | boolean | No |
+| is_vice_captain | boolean | No |
+
+### players
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| fpl_id | integer | No |
+| first_name | text | No |
+| second_name | text | No |
+| web_name | text | No |
+| team_id | uuid | No |
+| position_id | uuid | No |
+| price | decimal | No |
+| total_points | integer | No |
+| form | decimal | Yes |
+| points_per_game | decimal | Yes |
+| minutes | integer | No |
+| goals_scored | integer | No |
+| assists | integer | No |
+| clean_sheets | integer | No |
+| bonus | integer | No |
+| selected_by_percent | decimal | Yes |
+| status | text | No |
+| news | text | Yes |
+
+### teams
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| fpl_id | integer | No |
+| name | text | No |
+| short_name | text | No |
+
+### positions
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| fpl_id | integer | No |
+| name | text | No |
+| short_name | text | No |
+
+**Position IDs:** To filter by position, first read the positions table to get the UUID for the desired position (GKP, DEF, MID, FWD), then filter players by position_id. Or use the FK-enriched short_name in results.
+
+### gameweeks
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| fpl_id | integer | No |
+| name | text | No |
+| deadline_time | timestamptz | Yes |
+| average_score | integer | Yes |
+| highest_score | integer | Yes |
+| finished | boolean | No |
+| is_current | boolean | No |
+| is_next | boolean | No |
+
+### manager_seasons
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| manager_id | integer | No |
+| manager_name | text | Yes |
+| gameweek | integer | No |
+| points | integer | Yes |
+| total_points | integer | Yes |
+| overall_rank | integer | Yes |
+| percentile_rank | decimal | Yes |
+| rank | integer | Yes |
+| team_value | decimal | Yes |
+| bank | decimal | Yes |
+| transfers_made | integer | Yes |
+| transfers_cost | integer | Yes |
+| points_on_bench | integer | Yes |
+| chip_used | text | Yes |
+
+### manager_links
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| user_id | uuid | No |
+| fpl_manager_id | integer | No |
+| label | text | Yes |
+| is_primary | boolean | No |
+| league_id | integer | Yes |
+""",
+    "scouting": """## Available Tables (subdomain: scouting)
+
+### players
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| fpl_id | integer | No |
+| first_name | text | No |
+| second_name | text | No |
+| web_name | text | No |
+| team_id | uuid | No |
+| position_id | uuid | No |
+| price | decimal | No |
+| total_points | integer | No |
+| form | decimal | Yes |
+| points_per_game | decimal | Yes |
+| minutes | integer | No |
+| goals_scored | integer | No |
+| assists | integer | No |
+| clean_sheets | integer | No |
+| bonus | integer | No |
+| selected_by_percent | decimal | Yes |
+| status | text | No |
+| news | text | Yes |
+
+### player_gameweeks
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| player_id | uuid | No |
+| gameweek | integer | No |
+| total_points | integer | No |
+| minutes | integer | No |
+| goals_scored | integer | No |
+| assists | integer | No |
+| clean_sheets | integer | No |
+| goals_conceded | integer | No |
+| bonus | integer | No |
+| bps | integer | No |
+| influence | decimal | Yes |
+| creativity | decimal | Yes |
+| threat | decimal | Yes |
+| ict_index | decimal | Yes |
+| expected_goals | decimal | Yes |
+| expected_assists | decimal | Yes |
+| expected_goal_involvements | decimal | Yes |
+| expected_goals_conceded | decimal | Yes |
+| value | integer | Yes |
+| saves | integer | Yes |
+| in_dreamteam | boolean | Yes |
+
+### player_snapshots
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| player_id | uuid | No |
+| gameweek | integer | No |
+| price | decimal | No |
+| form | decimal | Yes |
+| points_per_game | decimal | Yes |
+| selected_by_percent | decimal | Yes |
+| transfers_in_event | integer | Yes |
+| transfers_out_event | integer | Yes |
+| snapshot_time | timestamptz | Yes |
+
+### watchlist
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| user_id | uuid | No |
+| player_id | uuid | No |
+| notes | text | Yes |
+| added_at | timestamptz | Yes |
+
+### fixtures
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| fpl_id | integer | No |
+| gameweek | integer | No |
+| home_team_id | uuid | No |
+| away_team_id | uuid | No |
+| home_difficulty | integer | Yes |
+| away_difficulty | integer | Yes |
+| home_score | integer | Yes |
+| away_score | integer | Yes |
+| kickoff_time | timestamptz | Yes |
+| finished | boolean | No |
+
+**Position filtering:** position_id is a UUID FK to the positions table. To filter players by position, first read the positions table to get the UUID, then filter. Shorthand: read positions where short_name = 'MID', use the returned id.
+""",
+    "market": """## Available Tables (subdomain: market)
+
+### player_snapshots
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| player_id | uuid | No |
+| gameweek | integer | No |
+| price | decimal | No |
+| form | decimal | Yes |
+| points_per_game | decimal | Yes |
+| selected_by_percent | decimal | Yes |
+| transfers_in_event | integer | Yes |
+| transfers_out_event | integer | Yes |
+| snapshot_time | timestamptz | Yes |
+
+### transfers
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| manager_id | integer | No |
+| manager_name | text | Yes |
+| player_in_id | uuid | No |
+| player_out_id | uuid | No |
+| price_in | decimal | Yes |
+| price_out | decimal | Yes |
+| gameweek | integer | No |
+| transfer_time | timestamptz | Yes |
+
+### transfer_plans
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| user_id | uuid | No |
+| player_in_id | uuid | Yes |
+| player_out_id | uuid | Yes |
+| notes | text | Yes |
+| priority | integer | Yes |
+| status | text | Yes |
+| created_at | timestamptz | Yes |
+
+### manager_seasons
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| manager_id | integer | No |
+| manager_name | text | Yes |
+| gameweek | integer | No |
+| team_value | decimal | Yes |
+| bank | decimal | Yes |
+| transfers_made | integer | Yes |
+| transfers_cost | integer | Yes |
+""",
+    "league": """## Available Tables (subdomain: league)
+
+### league_standings
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| league_id | integer | No |
+| league_name | text | Yes |
+| manager_id | integer | No |
+| manager_name | text | Yes |
+| team_name | text | Yes |
+| gameweek | integer | No |
+| total_points | integer | No |
+| event_points | integer | Yes |
+| rank | integer | No |
+| last_rank | integer | Yes |
+
+### leagues
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| fpl_id | integer | No |
+| name | text | No |
+""",
+    "live": """## Available Tables (subdomain: live)
+
+### player_gameweeks
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| player_id | uuid | No |
+| gameweek | integer | No |
+| total_points | integer | No |
+| minutes | integer | No |
+| goals_scored | integer | No |
+| assists | integer | No |
+| clean_sheets | integer | No |
+| goals_conceded | integer | No |
+| bonus | integer | No |
+| bps | integer | No |
+| influence | decimal | Yes |
+| creativity | decimal | Yes |
+| threat | decimal | Yes |
+| ict_index | decimal | Yes |
+| expected_goals | decimal | Yes |
+| expected_assists | decimal | Yes |
+| expected_goal_involvements | decimal | Yes |
+| saves | integer | Yes |
+| in_dreamteam | boolean | Yes |
+
+### squads
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| manager_id | integer | No |
+| player_id | uuid | No |
+| gameweek | integer | No |
+| slot | integer | No |
+| multiplier | integer | No |
+| is_captain | boolean | No |
+| is_vice_captain | boolean | No |
+""",
+    "fixtures": """## Available Tables (subdomain: fixtures)
+
+### fixtures
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| fpl_id | integer | No |
+| gameweek | integer | No |
+| home_team_id | uuid | No |
+| away_team_id | uuid | No |
+| home_difficulty | integer | Yes |
+| away_difficulty | integer | Yes |
+| home_score | integer | Yes |
+| away_score | integer | Yes |
+| kickoff_time | timestamptz | Yes |
+| finished | boolean | No |
+
+### teams
+| Column | Type | Nullable |
+|--------|------|----------|
+| id | uuid | No |
+| fpl_id | integer | No |
+| name | text | No |
+| short_name | text | No |
+""",
+}

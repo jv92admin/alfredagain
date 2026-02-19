@@ -62,3 +62,23 @@ Core's `injection.py` composes prompts for each pipeline stage. Domain provides 
 
 ### Router
 - Single-agent mode for MVP (lightweight)
+
+## Prompt Tuning Patterns (from live FPL runs)
+
+These patterns were discovered during FPL integration testing. Full writeup: `docs/fpl/implementation-notes.md` (Appendix A5).
+
+### Entity Volume Awareness
+- FPL can register 50+ entities in a single squad read (15 squad rows × player + team FKs). Kitchen rarely exceeds 30. `get_entity_recency_window()` controls eviction speed — FPL may want 1 instead of default 2.
+- The LLM sees `player_1: Salah (FWD, £12.5m)` — never UUIDs. Label quality depends entirely on `compute_entity_label()` and whether the right columns were in the read. Bad labels = confused LLM.
+
+### Two Entity Tiers
+- Prompt content must teach the LLM: data table refs (squad_1, pgw_1, fix_1) are ephemeral — demote if user hasn't referenced a specific one. Reference entity refs (player_1, team_1, mgr_1) are cross-turn stable. This distinction doesn't exist in the protocol — it's pure prompt engineering.
+
+### Personas Shape Behavior
+- A persona for `act/read` should emphasize filter construction, table selection, column awareness. A persona for `act/analyze` should emphasize data interpretation and domain rules (no-prediction). The persona isn't "you are an FPL expert" — it's "you are building a CRUD step plan" or "you are interpreting data without recommending actions."
+
+### Examples Are Load-Bearing
+- Each prompt stage needs at least one worked example showing the exact output format (JSON structure, markdown layout). A concrete 3-step plan example for "compare midfielders" teaches more than any generic instruction.
+
+### Live Runs Are the Last-Mile Eval
+- Unit tests validate structure. Live chat runs validate prompt *behavior* — do personas sound right? Are examples guiding the LLM toward good plans? Does reply format feel natural? Traces from LangSmith or file-based prompt logs (`ALFRED_LOG_PROMPTS=1`) are the raw material for this iteration loop.

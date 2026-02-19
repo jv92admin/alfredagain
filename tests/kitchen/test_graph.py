@@ -21,13 +21,13 @@ class TestGraphStructure:
     """Test that the graph is correctly structured."""
 
     def test_graph_has_expected_nodes(self):
-        """Graph should have router, think, act, reply nodes."""
+        """Graph should have understand, think, act, act_quick, reply, summarize nodes."""
         graph = create_alfred_graph()
-        
+
         # Access the nodes from the graph builder
         node_names = set(graph.nodes.keys())
-        
-        expected_nodes = {"router", "think", "act", "reply"}
+
+        expected_nodes = {"understand", "think", "act", "act_quick", "reply", "summarize"}
         assert expected_nodes.issubset(node_names), f"Missing nodes: {expected_nodes - node_names}"
 
     def test_graph_compiles(self):

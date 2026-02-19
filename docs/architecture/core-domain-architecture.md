@@ -6,7 +6,7 @@ How Alfred's core orchestration engine and domain-specific implementations relat
 
 ## 1. Package Structure
 
-Alfred is split into two Python packages in a mono-repo:
+Alfred is split into a core engine and domain packages in a mono-repo. Two domains exist: Kitchen (reference implementation) and FPL (validates the abstraction).
 
 ```
 src/
@@ -14,7 +14,7 @@ src/
 │   ├── agents/                      AgentProtocol, AgentRouter (2 files)
 │   ├── context/                     Context builders, entity tracking, reasoning (5 files)
 │   ├── core/                        SessionIdRegistry, modes, payload_compiler (4 files)
-│   ├── db/                          DatabaseAdapter protocol + compat shim (2 files)
+│   ├── db/                          DatabaseAdapter protocol (2 files)
 │   ├── domain/                      DomainConfig ABC + registration (2 files)
 │   ├── graph/
 │   │   ├── nodes/                   act, reply, router, summarize, think, understand (7 files)
@@ -81,9 +81,9 @@ src/
 | User context | 0 | 3 | 3 | `get_user_profile()`, `get_domain_snapshot()`, `get_subdomain_guidance()` |
 | Database | 1 | 0 | 1 | `get_db_adapter()` |
 | Handoff | 1 | 1 | 2 | `get_handoff_result_model()`, `get_handoff_system_prompts()` |
-| **Total** | **24** | **42** | **66** | |
+| **Total** | **23** | **43** | **66** | |
 
-**24 abstract methods** must be implemented. **42 default methods** provide sensible fallbacks — a new domain can start with just the abstract methods and progressively override defaults.
+**23 abstract methods** must be implemented. **43 default methods** provide sensible fallbacks — a new domain can start with just the abstract methods and progressively override defaults.
 
 ### Supporting Dataclasses
 
@@ -143,16 +143,18 @@ def register_domain(domain: DomainConfig) -> None:      # line 29
 
 def get_current_domain() -> DomainConfig:                # line 43
     if _current_domain is None:
-        import alfred_kitchen  # backwards-compat fallback
-        ...
+        raise RuntimeError("No domain registered. Call register_domain() at app startup.")
     return _current_domain
 ```
 
-### How Kitchen Registers
+No fallback, no auto-import. If no domain is registered, core raises `RuntimeError`. This enforces explicit registration at startup.
 
-[alfred_kitchen/__init__.py](src/alfred_kitchen/__init__.py) (16 lines) registers at import time:
+### How Domains Register
+
+Each domain's `__init__.py` registers at import time:
 
 ```python
+# alfred_kitchen/__init__.py (or alfred_fpl/__init__.py)
 from alfred.domain import register_domain
 
 def _register():
@@ -162,24 +164,16 @@ def _register():
 _register()
 ```
 
-The `KITCHEN_DOMAIN` singleton is created at [domain/__init__.py:673](src/alfred_kitchen/domain/__init__.py#L673):
-
-```python
-KITCHEN_DOMAIN = KitchenConfig()
-```
-
 ### Startup Wiring
 
-Every entry point must import `alfred_kitchen` before calling any core function:
+Every entry point must import its domain package before calling any core function:
 
 | Entry Point | How It Registers |
 |-------------|-----------------|
 | `alfred_kitchen/main.py` | Top-level `import alfred_kitchen` |
 | `alfred_kitchen/server.py` | Top-level `import alfred_kitchen` |
-| `tests/conftest.py` | `import alfred_kitchen` in fixture |
-| Core's `get_current_domain()` | Backwards-compat fallback: auto-imports `alfred_kitchen` if nothing registered |
-
-The backwards-compat fallback at [domain/__init__.py:60](src/alfred/domain/__init__.py#L60) means core currently auto-discovers kitchen if no domain is explicitly registered. This is a convenience during the transition — future multi-domain setups will require explicit registration.
+| `alfred_fpl/main.py` | Top-level `import alfred_fpl` |
+| `tests/conftest.py` | `import alfred_kitchen` (or `alfred_fpl`) in fixture |
 
 ---
 
@@ -208,7 +202,7 @@ Core is functional with just the default `DomainConfig` methods — it will run 
 
 ## 5. Domain Responsibilities
 
-### Must Implement (24 abstract methods)
+### Must Implement (23 abstract methods)
 
 A domain **must** provide:
 
@@ -290,19 +284,7 @@ This is the foundational architectural rule. It means:
 grep -rn "from alfred_kitchen" src/alfred/ --include="*.py"
 ```
 
-### The One Exception
-
-[db/__init__.py:15-20](src/alfred/db/__init__.py#L15-L20) has a backwards-compat `__getattr__` shim:
-
-```python
-def __getattr__(name: str):
-    if name == "get_client":
-        from alfred_kitchen.db.client import get_client
-        return get_client
-    raise AttributeError(...)
-```
-
-This exists for legacy code paths that call `from alfred.db import get_client`. It's a lazy import (only triggers if accessed) and will be removed when all callers are migrated.
+There are no exceptions — core has zero imports from any domain package. All backwards-compat shims were removed during the FPL domain build.
 
 ### Why This Matters
 
@@ -344,11 +326,12 @@ Kitchen implements this by returning the Supabase client from `get_client()`.
 ```python
 class CRUDMiddleware:
     async def pre_read(self, params, user_id) -> ReadPreprocessResult
+    async def post_read(self, records, table, user_id) -> list[dict]
     async def pre_write(self, table, records) -> list[dict]
     def deduplicate_batch(self, table, records) -> list[dict]
 ```
 
-Optional domain intelligence layer that fires inside `execute_crud()`. Default implementations are pass-throughs. Kitchen's `KitchenCRUDMiddleware` adds semantic search (pgvector), auto-includes (recipe_ingredients), fuzzy name matching, and ingredient enrichment.
+Optional domain intelligence layer that fires inside `execute_crud()`. Default implementations are pass-throughs. `post_read()` fires after the database query, before results return to the pipeline — use it for record enrichment or computed fields. Kitchen's `KitchenCRUDMiddleware` adds semantic search (pgvector), auto-includes (recipe_ingredients), fuzzy name matching, and ingredient enrichment.
 
 See [crud-and-database.md](crud-and-database.md) for the full middleware architecture.
 
@@ -362,7 +345,7 @@ Configuration dataclass for entity types. Not a protocol — it's a value object
 
 ## Kitchen as Reference Implementation
 
-Kitchen implements all 24 abstract methods and overrides ~20 defaults across 673 lines of `KitchenConfig` ([domain/__init__.py](src/alfred_kitchen/domain/__init__.py)), plus ~3,500 lines across 12 submodules (formatters, personas, examples, schema, compilers, middleware, prompts, etc.).
+Kitchen implements all 23 abstract methods and overrides ~20 defaults across 673 lines of `KitchenConfig` ([domain/__init__.py](src/alfred_kitchen/domain/__init__.py)), plus ~3,500 lines across 12 submodules (formatters, personas, examples, schema, compilers, middleware, prompts, etc.).
 
 ### Kitchen's Entities (10 types)
 
@@ -407,6 +390,6 @@ Kitchen implements all 24 abstract methods and overrides ~20 defaults across 673
 | [src/alfred/domain/base.py](src/alfred/domain/base.py) | 1,135 | DomainConfig ABC, EntityDefinition, SubdomainDefinition, CRUDMiddleware |
 | [src/alfred/domain/__init__.py](src/alfred/domain/__init__.py) | 79 | `register_domain()`, `get_current_domain()` |
 | [src/alfred/db/adapter.py](src/alfred/db/adapter.py) | 53 | DatabaseAdapter protocol |
-| [src/alfred/db/__init__.py](src/alfred/db/__init__.py) | 20 | Backwards-compat `__getattr__` shim |
+| [src/alfred/db/__init__.py](src/alfred/db/__init__.py) | 13 | Exports `DatabaseAdapter` protocol |
 | [src/alfred_kitchen/__init__.py](src/alfred_kitchen/__init__.py) | 16 | Import-time domain registration |
 | [src/alfred_kitchen/domain/__init__.py](src/alfred_kitchen/domain/__init__.py) | 673 | KitchenConfig implementation + KITCHEN_DOMAIN singleton |

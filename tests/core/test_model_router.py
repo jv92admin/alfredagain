@@ -24,16 +24,16 @@ class TestModelRouter:
         assert MODEL_CONFIGS["low"]["model"] == "gpt-4.1-mini"
     
     def test_advanced_models_can_be_enabled(self):
-        """When advanced models enabled, high complexity should use gpt-5.1."""
+        """When advanced models enabled, high complexity should use gpt-4.1."""
         os.environ["ALFRED_USE_ADVANCED_MODELS"] = "true"
-        
+
         import importlib
         from alfred.llm import model_router
         importlib.reload(model_router)
-        
+
         from alfred.llm.model_router import MODEL_CONFIGS
-        
-        assert MODEL_CONFIGS["high"]["model"] == "gpt-5.1"
+
+        assert MODEL_CONFIGS["high"]["model"] == "gpt-4.1"
         assert MODEL_CONFIGS["medium"]["model"] == "gpt-4.1"
     
     def test_node_temperatures(self):

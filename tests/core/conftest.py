@@ -27,6 +27,10 @@ from alfred.domain import register_domain
 # StubDomainConfig — minimal implementation for core-only tests
 # ---------------------------------------------------------------------------
 
+# NOTE: The stub domain is registered at module level (below the class def)
+# so it's available during test collection. The autouse fixture re-registers
+# it before each test to ensure a clean slate.
+
 
 class StubDomainConfig(DomainConfig):
     """
@@ -177,6 +181,16 @@ class StubDomainConfig(DomainConfig):
         mock.table.return_value = mock_table
         mock.rpc.return_value = MagicMock(data=[], execute=MagicMock(return_value=MagicMock(data=[])))
         return mock
+
+
+# ---------------------------------------------------------------------------
+# Module-level registration (needed for test collection)
+# ---------------------------------------------------------------------------
+
+# Register at module level so imports during collection can resolve domain.
+# The autouse fixture below re-registers before each test for a clean slate.
+_STUB_DOMAIN = StubDomainConfig()
+register_domain(_STUB_DOMAIN)
 
 
 # ---------------------------------------------------------------------------

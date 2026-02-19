@@ -62,3 +62,21 @@ You build FPLConfig — the DomainConfig implementation for Alfred's FPL domain.
 3. **`pre_read` receives UUIDs** — Core's `_translate_input_params` fires first. By the time middleware sees the filter, `mgr_3` is already a UUID.
 4. **Entity recency window** — Configurable via `get_entity_recency_window()` (default: 2). Override to 1 for high-volume data tables.
 5. **Middleware singleton** — If middleware has state (bridge dicts), cache the instance. Core calls `get_crud_middleware()` per CRUD operation, not per session.
+
+## Implicit Contracts (from live FPL runs)
+
+These patterns were discovered during FPL integration. They're not FPL-specific — any future domain will hit them. Full writeup: `docs/fpl/implementation-notes.md` (Appendix A1-A4).
+
+### Label Resolution
+- **Labels can regress.** A column-subset re-read that omits the name field will overwrite "Salah" with the bare ref `player_1`. Core should never downgrade a real label to a ref.
+- **FK-dependent labels require ordering.** If fixture labels are "Arsenal vs Chelsea" (from FK lookups), team entities must be registered first. Natural CRUD flow usually satisfies this, but cold-open queries may not.
+- **`compute_entity_label_from_fks()`** — Override for entities whose identity is a relationship (join tables), not a property. Default no-op falls through to standard label logic.
+
+### FK Enrichment
+- **Two FK systems.** Core's enrichment is UUID-only (`WHERE id IN (uuids)`). Integer FKs need `post_read` middleware or denormalized columns.
+- **Enrichment is two-phase.** `translate_read_output()` queues FKs, `apply_enrichment()` resolves them. Testing only phase 1 gives refs with no labels.
+- **Translation vs enrichment.** Translation is input-side (ref → UUID via registry). Enrichment is output-side (UUID → label via FK map). Don't confuse them.
+
+### Entity Design
+- **Reference vs data entities** — players/teams are cross-turn stable; squad rows/fixture rows are ephemeral. The protocol doesn't distinguish these — prompt content and recency window do.
+- **All FK-bearing tables need EntityDefinitions.** There is no lighter alternative — `_get_fk_fields()` requires one.
