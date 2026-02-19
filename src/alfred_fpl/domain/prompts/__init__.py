@@ -1,1 +1,0 @@
-"""FPL domain prompt modules."""

@@ -44,8 +44,8 @@ RUN apt-get update && apt-get install -y \
 COPY pyproject.toml README.md ./
 COPY src/ ./src/
 
-# Install Python dependencies (kitchen extras for web server)
-RUN pip install --no-cache-dir ".[kitchen]"
+# Install Python dependencies (alfredagain core from PyPI + kitchen deps)
+RUN pip install --no-cache-dir .
 
 # Copy built frontend from Stage 1
 COPY --from=frontend-builder /frontend/dist ./frontend/dist
