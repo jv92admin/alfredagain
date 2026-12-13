@@ -1,12 +1,21 @@
 # Alfred
 
+## Handoff 12/13 · 2026
+
+This is **Alfred Kitchen** (Pantry). The application package is `alfred-kitchen`. Its framework is [Alfred Core](https://github.com/jv92admin/alfred-core), distributed on PyPI as `alfredagain` and imported as `alfred`.
+
+**Last checkpoint.** Commit `452fbc8` separated the kitchen application from the framework. No later pull request review surfaced during handoff. The local branch matched GitHub before this README update.
+
+**Progress and next check.** The setup and directory map below now reflect the split. [pyproject.toml](pyproject.toml) requests `alfredagain>=2.0.0`. Record the version installed in a fresh environment with `python -m pip show alfredagain`, then check `alfred health` before testing the frontend. Restore local configuration from your secret store. The previous portfolio check reported a 404 at the demo URL. Verify the hosted app before advertising the demo again.
+
+
 A LangGraph-based multi-agent assistant with a domain-agnostic core and pluggable domain implementations.
 
 ## Architecture
 
-Alfred is split into two Python packages:
+The application uses two Python packages.
 
-- **`alfred`** — Core orchestration engine: LangGraph pipeline, entity tracking, CRUD execution, prompt assembly, conversation memory
+- **`alfred`** (external dependency) — Core orchestration engine: LangGraph pipeline, entity tracking, CRUD execution, prompt assembly, conversation memory
 - **`alfred_kitchen`** — Kitchen domain: pantry, recipes, meal planning, shopping lists, tasks
 
 The core runs a 5-node pipeline:
@@ -51,7 +60,7 @@ Quick mode bypasses Think for simple single-table lookups.
 
 ```bash
 # Clone and setup
-git clone <repo-url>
+git clone https://github.com/jv92admin/alfredagain.git
 cd alfredagain
 python -m venv .venv
 .venv\Scripts\activate  # Windows (or source .venv/bin/activate on Unix)
@@ -80,17 +89,6 @@ Copy `.env.example` to `.env` and fill in:
 ```
 alfredagain/
 ├── src/
-│   ├── alfred/                    # Core orchestration (domain-agnostic)
-│   │   ├── graph/                 # LangGraph nodes, state, workflow
-│   │   ├── core/                  # SessionIdRegistry, modes, payload compiler
-│   │   ├── context/               # Context builders, entity tiers
-│   │   ├── memory/                # Conversation compression
-│   │   ├── tools/                 # CRUD executor, schema, filters
-│   │   ├── llm/                   # LLM client, model routing
-│   │   ├── prompts/               # injection.py + templates/
-│   │   ├── domain/                # DomainConfig protocol + registration
-│   │   └── agents/                # Agent protocol (extension point)
-│   │
 │   ├── alfred_kitchen/            # Kitchen domain implementation
 │   │   ├── domain/                # KitchenConfig, schema, formatters
 │   │   ├── modes/                 # Cook mode, brainstorm mode
